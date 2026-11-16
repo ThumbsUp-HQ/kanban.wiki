@@ -1,0 +1,84 @@
+# Enterprise Whitespace, Semantic Emojis, and Kanban Board
+
+## Overview
+
+High-performing engineering teams require interfaces that balance visual clarity with deep technical density. Cluttered, cramped dashboards create cognitive fatigue, while overly sparse designs hide crucial metadata. 👍kanban delivers a refined **Enterprise Whitespace Design System**, combining generous breathing room with dense information display, sub-16ms drag-and-drop responsiveness, and the intuitive `<EmojiHint>` hover elaboration system.
+
+---
+
+## The Breathable Whitespace Design System
+
+The visual design is grounded in CSS design tokens (`kanban/web/src/styles/tokens.css`):
+- **Predictable 4px / 8px Grid:** Consistent padding, gutter spacing, and card margins prevent visual clutter.
+- **High-Contrast Typography:** Clear typographic hierarchy using Inter and system font stacks for rapid scanning.
+- **Adaptive Light/Dark Modes:** Dark mode uses carefully calibrated slate and neutral backgrounds (`#0f172a`, `#1e293b`) with high contrast text (`#f8fafc`) to minimize eye strain.
+
+---
+
+## The `<EmojiHint>` Semantic Hover System
+
+To keep cards concise without sacrificing context, 👍kanban utilizes a standardized palette of 21 semantic emojis paired with instant hover elaboration tooltips:
+
+| Emoji Symbol | Semantic Meaning | Elaboration on Hover |
+| :---: | :--- | :--- |
+| `🏷️` | Issue Identifier | Human-readable issue key and ticket URL |
+| `🔄` | Creator / Reporter | Author profile and ticket creation timestamp |
+| `⚡` | Priority | Corporate priority tier (Urgent, High, Medium, Low, None) |
+| `⏳` | Pending Transition | Active workflow interceptor or async gate |
+| `🤖` | Autonomous Agent | Agent service principal assignment or execution |
+| `🔒` | Parent Hierarchy | Parent issue or epic relationship |
+| `🔗` | Linked Object | Bidirectional dependency or related entity |
+| `🧪` | Custom Scripted Field | Sandboxed computed field with execution status |
+| `🛡️` | Explicit Access | Access manifest and sharing permissions pill |
+| `🔔` | Subscription | Notification watcher status |
+| `✨` | Sparkle Completion | AI-assisted ghost text available |
+| `🛑` | Gate Veto | Transition rejected by rule or agent |
+
+Hovering over any semantic emoji renders an instant, non-blocking tooltip detailing the exact state, owner, or timestamp without requiring extra clicks.
+
+---
+
+## Kanban Board View and Sub-16ms Drag-and-Drop
+
+The Kanban Board provides a real-time, interactive visual pipeline of work across project states.
+
+![Kanban Board View](images/06-board-view.png)
+
+### Board Architecture and Performance
+
+- **Sub-16ms Drag-and-Drop:** Built on lightweight HTML5 drag primitives paired with optimistic local UI mutations. When an operator moves a card across state columns, the card instantly re-renders in the destination column within 12 milliseconds, while the background API sync completes asynchronously.
+- **Virtualized Card Rendering:** Virtual scrolling allows columns to display thousands of tickets smoothly without degrading browser frame rates.
+- **State Columns:** Default workflow stages (`Backlog`, `Todo`, `In Progress`, `Done`, `Canceled`) with configurable WIP (Work In Progress) thresholds and visual warning indicators.
+- **2D Swimlane Grouping:** Operators can slice the board horizontally by Assignee, Priority, Module, or Sprint Cycle.
+
+---
+
+## The 5 Native View Layouts
+
+Different engineering disciplines need distinct perspectives on the same work graph. 👍kanban provides 5 native views with instant zero-reload switching via URL query parameters (`?layout=`):
+
+![Multi-Layout Switching: List, Table, Calendar, Timeline](images/07-list-table-calendar-timeline.png)
+
+### 1. Board View (`?layout=board`)
+Interactive Kanban board with optimistic drag-and-drop, horizontal swimlanes, and live state columns.
+
+### 2. List View (`?layout=list`)
+A powerful three-pane split layout:
+- Left pane: Hierarchical navigation and filter presets.
+- Middle pane: High-density list with keyboard navigation (Up/Down arrows, Enter to view).
+- Right pane: Instant live ticket preview drawer without navigating away.
+
+### 3. Table View (`?layout=table`)
+Spreadsheet-style tabular editing:
+- In-place editing of titles, states, assignees, and dates.
+- Column reordering, visibility toggling, and multi-row selection for bulk updates.
+
+### 4. Calendar View (`?layout=calendar`)
+Monthly and weekly scheduling grid:
+- Visualizes start dates, target delivery dates, and cycle deadlines.
+- Drag cards across dates to reschedule instantly.
+
+### 5. Timeline (Gantt) View (`?layout=timeline`)
+Interactive dependency and critical path visualization:
+- Displays `BLOCKS` and `BLOCKED_BY` dependency arrows between work items.
+- Highlights dependency loops, schedule slippage, and milestones.

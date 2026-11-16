@@ -1,0 +1,116 @@
+# Zero-Trust Security Architecture and Explicit Access Visibility
+
+## Overview
+
+Security is Priority #0 in 👍kanban. Rather than relying on fragile application-level checks or leaky implicit permissions, 👍kanban implements an uncompromising zero-trust architecture. Every request, query, and agent invocation is authenticated, scoped, and strictly evaluated against mathematical access invariants.
+
+Key security pillars:
+1. **Hardware-Enforced Database RLS:** PostgreSQL `FORCE ROW LEVEL SECURITY` is enabled across 100% of tenant tables.
+2. **Zero-Context Fail-Closed Execution:** Unbound database sessions return zero rows.
+3. **Explicit Access Visibility:** Every ticket, doc, and sticky renders an explicit sharing manifest with zero cross-tenant enumeration.
+4. **Agent On-Behalf-Of (OBO) Key Scoping:** Agent permissions are computed strictly as the mathematical intersection of the calling user's permissions and the API key's scope.
+5. **MCP Read-Taint High-Water Mark Defense:** Prevents autonomous agents from exfiltrating sensitive data read from higher-privilege scopes into lower-privilege write targets.
+
+---
+
+## Universal Access Control Model
+
+👍kanban unifies human users, user groups, and autonomous agent service-principals under a single Universal Object Graph access model.
+
+### Effective Resource Access (ERA) Evaluation
+
+Access to any resource (`Project`, `Issue`, `Doc`, `Sticky`, `View`) is determined dynamically:
+
+```
+EffectiveAccess(Principal, Resource) = 
+    WorkspaceRole(Principal, Resource.Workspace)
+    UNION ProjectRole(Principal, Resource.Project)
+    UNION ExplicitACLMask(Principal, Resource)
+```
+
+Where:
+- **Roles:** `Owner`, `Admin`, `Member`, `Guest`.
+- **Granular ACL Masks:** `VIEW` (0x01), `EDIT` (0x02), `DELETE` (0x04), `ADMIN` (0x08), `SHARE` (0x10).
+- **Agent OBO Key Intersection:** When an autonomous agent acts on behalf of a user using an API key, the effective permission is clamped:
+  ```
+  AgentEffectiveAccess = UserPermissions INTERSECT KeyScopeConstraints
+  ```
+  An agent cannot escalate privileges beyond the user who generated the key, nor can it exceed the explicit scope configured on the key.
+
+---
+
+## PostgreSQL FORCE ROW LEVEL SECURITY (100% Coverage)
+
+Every tenant table in PostgreSQL enforces Row-Level Security:
+
+```sql
+ALTER TABLE issues ENABLE ROW LEVEL SECURITY;
+ALTER TABLE issues FORCE ROW LEVEL SECURITY;
+```
+
+### The Fail-Closed Context Invariant
+
+PostgreSQL sessions authenticate as the unprivileged database role `kanban_app`. This role is stripped of `SUPERUSER` and `BYPASSRLS`. To query or mutate tenant data, the application server must establish an explicit session context within a transaction:
+
+```sql
+SET LOCAL app.current_principal_id = '01932e6b-7341-789a-bc01-123456789abc';
+SET LOCAL app.current_workspace_id = '01932e6b-7341-789a-bc01-def012345678';
+```
+
+If a developer writes a raw query without setting the session context, the RLS policies fail closed: **zero rows are returned, and zero mutations succeed**. Even if an attacker executes SQL injection, they cannot bypass RLS to read cross-tenant data.
+
+---
+
+## Explicit Access Visibility and Sharing Manifests
+
+SaaS platforms often hide sharing rules behind obscure settings menus, leading to accidental leaks. In 👍kanban, every resource view exposes a dynamic `🛡️` sharing pill.
+
+Clicking the sharing pill reveals the **Access Manifest**:
+- **Explicit Principals:** Lists all users, groups, and autonomous agents with direct access.
+- **Inherited Scope:** Displays parent project and workspace inheritance paths.
+- **Auditable Effective Mask:** Shows exact read, write, share, and delete capabilities for each principal.
+
+### Anti-Enumeration and Timing Defense
+
+To prevent malicious actors from scanning IDs or usernames:
+- **Identical RFC 7807 404 Responses:** Accessing an unauthorized resource returns an identical `404 Not Found` response as a non-existent resource. Unauthorized users cannot determine whether an object exists.
+- **25ms Timing Floor:** All resource lookups enforce a synthetic 25ms timing floor to neutralize side-channel timing attacks that measure database index lookups.
+
+---
+
+## MCP Read-Taint High-Water Mark Defense
+
+Autonomous LLMs can be tricked by prompt injection into reading confidential documents and writing excerpts into public tickets. 👍kanban prevents this through **Read-Taint Tracking**:
+
+```
++-------------------+       Reads Secret Doc        +-------------------+
+|  Autonomous Agent | ----------------------------> | Confidential Doc  |
++-------------------+                               |  (Taint: PRIVATE) |
+         |                                          +-------------------+
+         | Attempts Write to Public Ticket
+         v
++-----------------------------------------------------------------------+
+|                       MCP Gateway Taint Engine                        |
+|                                                                       |
+|  Agent Session High-Water Mark: PRIVATE                               |
+|  Destination Target Scope: PUBLIC                                     |
+|                                                                       |
+|  Result: BLOCKED                                                      |
+|  Error: CROSS_SCOPE_TAINT_CONFIRMATION_REQUIRED                       |
++-----------------------------------------------------------------------+
+```
+
+When an agent reads a resource with an elevated confidentiality label, its session high-water mark increases. Any subsequent write operation to a lower-privilege target is halted immediately with an error requiring human operator confirmation.
+
+---
+
+## STRIDE Threat Mitigation Matrix
+
+| Threat Category | Potential Attack Vector | 👍kanban Architectural Defense |
+| :--- | :--- | :--- |
+| **Spoofing** | Forged session cookies or stolen API tokens | Multi-Card AAL2 enforcement, cryptographic token binding, and WebAuthn Passkeys. |
+| **Tampering** | Parameter manipulation or state corruption | PostgreSQL immutable audit ledger and Wasm state transition validators. |
+| **Repudiation** | Denying ticket edits or deletions | Cryptographically signed append-only activity ledger recording principal IDs. |
+| **Information Disclosure** | Cross-tenant data leakage or ID enumeration | PostgreSQL FORCE RLS on 100% of tables and uniform 404 anti-enumeration responses. |
+| **Denial of Service** | Deep query recursion or token exhaustion | Strict limit of 16 WebSocket conns per user, query depth caps, and MCP token budgets. |
+| **Elevation of Privilege** | Agent tool escalation or script escape | Sandboxed Wasm/nsjail execution and two-stage destructive confirmation tokens. |

@@ -1,0 +1,86 @@
+# Universal Object Graph and Invalid Link Auditor
+
+## Overview
+
+Traditional project management databases rely on fragmented, ad-hoc foreign keys connecting tickets, documents, and attachments. This fragmented design leads to dangling pointers, orphaned files, accidental cross-tenant data leaks, and broken graph traversals when objects are archived or deleted.
+
+👍kanban resolves this through the **Universal Object Graph (UOG)**. Every major entity in the system inherits from a unified object spine, and all relationships are represented as typed, bidirectional, and audited graph links.
+
+---
+
+## The Unified Object Spine Architecture
+
+The Universal Object Graph defines 9 first-class entity kinds (`database/models/spine.py`):
+
+```
++-------------------------------------------------------------------------------+
+|                            Universal Object Spine                             |
+|  - id: UUIDv7 (time-ordered, monotonic)                                       |
+|  - entity_kind: Enum (9 kinds)                                                |
+|  - workspace_id: UUID (mandatory tenant boundary)                            |
+|  - created_by, created_at, updated_at                                         |
+|  - access_control_list: Granular principal masks                              |
++-------------------------------------------------------------------------------+
+        |               |               |               |               |
+        v               v               v               v               v
+    [ ISSUE ]       [ DOC ]        [ STICKY ]       [ CYCLE ]      [ MODULE ]
+    [ VIEW ]        [ PAGE ]       [ PROJECT ]     [ WORKSPACE ]
+```
+
+### Key Spine Invariants
+1. **Monotonic UUIDv7 Identifiers:** All objects use UUIDv7 keys, providing temporal sorting, index locality, and sub-millisecond insert performance in PostgreSQL.
+2. **Mandatory Tenant Boundary:** Every spine record requires a `workspace_id`. Cross-workspace objects cannot exist in the spine.
+3. **Canonical UTF-8 Markdown Content:** Textual representations store normalized Markdown exclusively.
+
+---
+
+## The 13 Typed Object Relationships
+
+All inter-object relationships are stored in the centralized `object_links` table with strict referential typing:
+
+| Link Kind | Inbound Complement | Permitted Entity Pairs | Semantic Meaning |
+| :--- | :--- | :--- | :--- |
+| **`BLOCKS`** | `BLOCKED_BY` | `ISSUE` -> `ISSUE` | Dependency blocker preventing completion. |
+| **`BLOCKED_BY`** | `BLOCKS` | `ISSUE` -> `ISSUE` | Dependent item waiting on prerequisite. |
+| **`RELATES_TO`** | `RELATES_TO` | Any -> Any | Non-blocking topical association. |
+| **`DUPLICATES`** | `DUPLICATED_BY` | `ISSUE` -> `ISSUE` | Identifies redundant work items. |
+| **`DUPLICATED_BY`**| `DUPLICATES` | `ISSUE` -> `ISSUE` | Original issue retained for resolution. |
+| **`PARENT_OF`** | `CHILD_OF` | `ISSUE` -> `ISSUE`, `DOC` -> `DOC` | Hierarchical parent-child composition. |
+| **`CHILD_OF`** | `PARENT_OF` | `ISSUE` -> `ISSUE`, `DOC` -> `DOC` | Sub-task or child page relationship. |
+| **`PROMOTED_TO`** | `PROMOTED_FROM`| `STICKY` -> `DOC` | Captures origin of promoted documentation. |
+| **`PROMOTED_FROM`**| `PROMOTED_TO` | `DOC` -> `STICKY` | Points back to source ideation sticky. |
+| **`MENTIONS`** | `REFERENCED_IN`| `ISSUE`/`DOC` -> Any | Inline `@mention` or object tag reference. |
+| **`REFERENCED_IN`**| `MENTIONS` | Any -> `ISSUE`/`DOC` | Backlink tracking mention occurrences. |
+| **`ATTACHED_TO`** | `DERIVED_FROM` | Media -> `ISSUE`/`DOC` | Asset or diagram attachment. |
+| **`DERIVED_FROM`** | `ATTACHED_TO` | `ISSUE`/`DOC` -> Media | Traceability to original media asset. |
+
+---
+
+## Invalid Object Link Auditor and Purger
+
+In active development environments, soft deletes, project migrations, and permission adjustments can produce invalid relationships. Rather than allowing broken links to silently corrupt views or leak references, 👍kanban runs an automated **Invalid Object Link Auditor** (`database/auditor/`).
+
+### The 6-Class Invalid Link Detection Matrix
+
+The auditor continuously scans the `object_links` table, categorizing anomalies into 6 strict violation classes:
+
+1. **Orphaned Source:** The source object ID does not exist in the active object spine.
+2. **Orphaned Target:** The target object ID does not exist or has been deleted.
+3. **Cross-Tenant Leak:** The source and target objects belong to different workspaces, violating tenant isolation.
+4. **Disallowed Self-Reference:** An object links to itself in an invalid manner (e.g. `KAN-5 BLOCKS KAN-5`).
+5. **Illegal Hierarchy Cycle:** A circular dependency exists in `PARENT_OF` or `BLOCKS` graphs (e.g. A blocks B, B blocks C, C blocks A).
+6. **Schema-Violating Pair:** A link kind connects incompatible entity types (e.g. a `STICKY` claiming to `BLOCK` a `WORKSPACE`).
+
+### Audited Purging and Dry-Run Reporting
+
+Platform administrators can inspect and remediate graph health through administrative APIs and CLI commands:
+
+```bash
+# Run link audit in dry-run mode (read-only verification)
+kanban-ctl audit-links --dry-run
+
+# Execute clean purge of corrupted links with full audit logging
+kanban-ctl audit-links --purge --reason "Monthly maintenance cycle"
+```
+
+All purged links are written to the immutable `audit_ledger` with the operator ID, timestamp, and the exact violation class, ensuring forensic traceability.

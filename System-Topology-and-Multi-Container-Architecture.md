@@ -1,0 +1,126 @@
+# System Topology and Multi-Container Architecture
+
+## Overview
+
+The 👍kanban platform is designed for operational flexibility and security hardening. It supports two primary deployment topologies:
+1. **Standalone Single-Container Mode (`docker run`):** A zero-dependency, turnkey distribution where the web application, FastAPI backend, and PostgreSQL 16 database run within a single container using an embedded Unix socket. Ideal for evaluation, air-gapped workstations, and single-host developer instances.
+2. **Multi-Container Production Stack (`docker compose`):** An enterprise-grade, five-network isolated container mesh designed for high availability, least-privilege service boundaries, and strict network compartmentalization.
+
+Both deployment modes are built upon a clean monorepo architecture and adhere to a strict Apache-2.0 pure licensing mandate with zero AGPL, GPL, or SSPL runtime dependencies.
+
+---
+
+## Monorepo Code Organization
+
+The platform source code is organized into modular packages:
+
+```
+kanban/
+|-- kanban/                  # FastAPI web server, REST API, WebSocket hub, content pipelines
+|   |-- api/v1/              # Versioned API routes (184 endpoints, OpenAPI 3.1.0)
+|   |-- auth/                # Multi-card authentication studio, session management, CSRF
+|   |-- content/             # Canonical Markdown normalizer, Unicode guards, hidden-DOM pruner
+|   |-- realtime/            # Distributed WebSocket hub, connection manager, event router
+|   `-- web/                 # React 19 single-page application (SPA) with Vite and Tailwind
+|-- database/                # Universal Object Graph, PostgreSQL schemas, and migrations
+|   |-- migrations/          # Alembic schema migrations (kanban_migrator)
+|   |-- models/              # SQLAlchemy 2.0 models with FORCE ROW LEVEL SECURITY
+|   `-- auditor/             # Universal object link integrity auditor and purger
+|-- mcp/                     # Three-surface Model Context Protocol server
+|   |-- surfaces/agent/      # /mcp/agent (9 execution & QA tools)
+|   |-- surfaces/docs/       # /mcp/docs (6 knowledge & sticky tools)
+|   |-- surfaces/admin/      # /mcp/admin (12 governance & lifecycle tools)
+|   `-- yaml_out.py          # InlineSafeDumper YAML serializer for token efficiency
+`-- agent/                   # Autonomous AI runtime and orchestration engine
+    |-- providers/           # Pluggable LLM clients (OpenAI, Ollama, Gemini)
+    |-- runners/             # Local CLI pipe harnesses (agy -p, codex -p) and mTLS runners
+    `-- sparkle/             # Inline cursor completion (FIM) and ghost-text engine
+```
+
+---
+
+## Standalone Single-Container Deployment (`docker run`)
+
+In standalone mode, a single Docker container encapsulates the complete stack without requiring external database provisioning.
+
+```bash
+docker run -d \
+  --name thumbs-up-kanban \
+  -p 8921:8921 \
+  -v kanban_data:/var/lib/kanban/data \
+  thumbs-up-kanban:latest
+```
+
+### Internal Unix-Socket Architecture
+
+Inside the standalone container:
+- **PID-1 Process Supervisor:** Manages the graceful startup, monitoring, and shutdown of both PostgreSQL and the ASGI application server.
+- **Embedded PostgreSQL 16:** Listens strictly on a local Unix domain socket (`/var/run/postgresql/.s.PGSQL.5432`). TCP networking for PostgreSQL is disabled (`listen_addresses = ''`), preventing network-level database intrusion.
+- **Volume Persistence Probe:** On startup, the container verifies that `/var/lib/kanban/data` is mounted to a persistent volume. If an ephemeral container filesystem is detected, the UI displays a dismissible amber warning banner alerting the operator to attach persistent storage before creating production data.
+- **Status and Health Panel:** Accessible at `/admin/standalone`, this panel reports database uptime, socket latency, storage utilization, and single-click export to multi-container Compose bundles.
+
+![Standalone Status Panel](images/04-standalone-status-panel.png)
+
+### Workspace Home and Initial State
+
+Once the container finishes initialization, users land on the clean, breathable Workspace Home. The workspace view provides instant access to projects, work items, stickies, and system configuration.
+
+![Workspace Home](images/05-workspace-home.png)
+
+---
+
+## Multi-Container Production Architecture (`docker compose`)
+
+For production environments, 👍kanban deploys as a multi-container stack compartmentalized across five isolated Docker networks.
+
+```
++-------------------------------------------------------------------------------+
+|                                Reverse Proxy                                  |
+|                               (Caddy / Nginx)                                 |
++-------------------------------------------------------------------------------+
+                                        | (edge_net)
+                                        v
++-------------------------------------------------------------------------------+
+|                        👍kanban App Container (FastAPI)                       |
+|   - Uvicorn ASGI workers (non-root UID 65532)                                 |
+|   - Multi-Card Auth & AAL2 Middleware                                         |
+|   - WebSocket Hub & Markdown Pipelines                                        |
++-------------------------------------------------------------------------------+
+            | (data_net)                | (sandbox_net)           | (egress_llm_net)
+            v                           v                         v
++-----------------------+   +-----------------------+   +-----------------------+
+|  PostgreSQL 16 DB     |   |  Sandbox Execution    |   |  External AI Providers|
+|  - FORCE RLS (100%)   |   |  - Wasmtime runtime   |   |  - OpenAI, Gemini     |
+|  - pgvector + ltree   |   |  - nsjail runner      |   |  - Local Ollama       |
+|  - Dedicated network  |   |  - Zero data_net route|   |  - mTLS repo runners  |
++-----------------------+   +-----------------------+   +-----------------------+
+```
+
+### The 5-Network Isolation Matrix
+
+To prevent lateral movement and enforce zero-trust network boundaries, container communication is segregated into five distinct networks:
+
+| Network Name | Connected Services | Allowed Ingress / Egress | Security Rationale |
+| :--- | :--- | :--- | :--- |
+| **`edge_net`** | Reverse proxy, Web application | External HTTP/S traffic to port 8921 | Shields backend application from direct internet exposure; terminates TLS. |
+| **`app_net`** | Web application, Redis / cache (optional) | Inter-service caching and session distribution | Segregates application control plane from database and storage layers. |
+| **`data_net`** | Web application, PostgreSQL 16 | PostgreSQL TCP (port 5432) | Strictly internal. The database has zero external routing or internet gateway. |
+| **`sandbox_net`** | Web application, Custom Script runner | Unix socket / IPC pipe | Completely air-gapped. Scripts have zero route to `data_net` or the internet. |
+| **`egress_llm_net`** | Web application, LLM egress gateway | Outbound HTTPS to pinned AI API endpoints | Limits external outbound traffic exclusively to configured LLM APIs. |
+
+### Process Hardening and Least Privilege
+
+Every container in the production stack enforces strict Linux security controls:
+- **Non-Root Execution:** Runs under dedicated unprivileged system users (`UID 65532`, `GID 65532`).
+- **Capability Dropping:** Drops all Linux capabilities on initialization (`--cap-drop=ALL`).
+- **No New Privileges:** Enforces `setpriv --no-new-privs` to prevent setuid privilege escalation.
+- **Read-Only Root Filesystem:** Container root filesystems are mounted read-only (`read_only: true`), with writable space restricted to tmpfs mounts for `/tmp` and `/run`.
+
+---
+
+## Supply Chain Integrity and Permissive Licensing
+
+In strict accordance with enterprise governance requirements:
+- **Pure Apache-2.0:** All platform source code, libraries, and build targets are licensed under Apache-2.0.
+- **Zero Viral Licenses:** The dependency tree is continuously audited in CI to reject any runtime dependencies with copyleft licenses (GPL, AGPL, LGPL, SSPL).
+- **Pinned Dependencies:** All Python dependencies (`pyproject.toml`) and JavaScript packages (`package.json`) are cryptographically locked with exact hashes.

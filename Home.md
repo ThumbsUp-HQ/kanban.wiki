@@ -1,0 +1,104 @@
+# 👍kanban: Executive Architecture and System Overview
+
+Welcome to the authoritative technical documentation and wiki for **👍kanban** (`thumbs-up-kanban`), an open-source, enterprise-grade project management, ticketing, and knowledge platform built from the ground up on two fundamental pillars:
+1. **Security-First (Priority #0):** Hardened zero-trust infrastructure, PostgreSQL Row-Level Security (`FORCE RLS`), five-tier network isolation, AAL2 administrative authorization, and hostile input sanitization.
+2. **Agent-First (Priority #1):** Purpose-built for autonomous AI agents and human teams alike, replacing the context-bloating CRUD-wrapper anti-pattern with an intent-driven, three-surface Model Context Protocol (MCP) server, deterministic workflow gates, and sub-second execution loops.
+
+Licensed under the strictly permissive **Apache-2.0** license, 👍kanban eliminates SaaS AI paywalls and per-seat subscription lock-in while providing drop-in migration parity with commercial tools like Plane and Jira.
+
+---
+
+## Core System Architecture
+
+```
++-----------------------------------------------------------------------------------+
+|                                 Client Surfaces                                   |
+|   React 19 SPA (Desktop, Tablet, Mobile)   |   Autonomous Agents (Cursor, Claude) |
++-----------------------------------------------------------------------------------+
+                                         |
+                       +-----------------+-----------------+
+                       |                                   |
+                       v (HTTP/WebSocket)                  v (HTTP/SSE)
+         +----------------------------+      +----------------------------+
+         |     FastAPI Application    |      |  3-Surface MCP Server      |
+         |  - Multi-Card Auth (AAL2)  |      |  - /mcp/agent (9 tools)    |
+         |  - Canonical Markdown Pipe |      |  - /mcp/docs  (6 tools)    |
+         |  - WebSocket Realtime Hub  |      |  - /mcp/admin (12 tools)   |
+         |  - REST API (184 routes)   |      |  - InlineSafeDumper YAML   |
+         +----------------------------+      +----------------------------+
+                       |                                   |
+                       +-----------------+-----------------+
+                                         |
+                                         v
+         +----------------------------------------------------------------+
+         |                Universal Object Graph (UOG)                    |
+         |  PostgreSQL 16 Engine with FORCE ROW LEVEL SECURITY (100%)     |
+         |  - Typed object_links, Spine records, Append-only Ledger       |
+         |  - ltree Hierarchical Docs, pgvector Embeddings, Full-Text     |
+         |  - Invalid Object Link Auditor & Purger                        |
+         +----------------------------------------------------------------+
+                                         |
+                       +-----------------+-----------------+
+                       |                                   |
+                       v                                   v
+         +----------------------------+      +----------------------------+
+         |  AI Engine & Orchestration |      |  Sandbox Execution Runtime |
+         |  - OpenAI, Ollama, Gemini  |      |  - Tier A: Wasmtime engine |
+         |  - agy -p, codex -p pipes  |      |  - Tier B: nsjail runner   |
+         |  - Async Gate Interceptors |      |  - Scoped Ephemeral Tokens |
+         +----------------------------+      +----------------------------+
+```
+
+---
+
+## Architectural Distinctions: 👍kanban vs Traditional Tools
+
+| Dimension | Conventional SaaS (Plane / Jira) | 👍kanban Platform |
+| :--- | :--- | :--- |
+| **License & Cost** | Commercial SaaS / AGPL with paid AI paywalls | Pure Apache-2.0, zero paywalled features |
+| **Agent Interface** | 70-120 raw CRUD tool wrappers (15k-25k tokens) | 27 intent-driven MCP tools across 3 surfaces (<= 1.8k tokens for agent) |
+| **Database Security** | Application-layer authorization checks | Hardware-enforced PostgreSQL `FORCE ROW LEVEL SECURITY` on all tenant tables |
+| **Network Isolation** | Monolithic container or open Docker bridge | Hardened 5-network isolation matrix (`edge`, `app`, `data`, `sandbox`, `egress`) |
+| **Workflow Interceptors** | Basic webhooks with no blocking execution | Atomic synchronous Wasm validators/mutators and async AI agent gates |
+| **Input Sanitization** | Basic HTML strip | Hostile Unicode lone-surrogate rejection, hidden-DOM pruner, SVG sandbox |
+| **Deployment Mode** | Complex multi-service Kubernetes only | Single-container standalone (`docker run`) or full multi-container production |
+
+---
+
+## Non-Bypassable Engineering and Security Invariants
+
+1. **Plain ASCII Hyphen Invariant:** All public documentation, wiki articles, and commit messages strictly mandate plain ASCII hyphens (`-`). Unicode em-dashes (U+2014) and en-dashes (U+2013) are strictly forbidden across the codebase and wiki.
+2. **Zero-Context Fail-Closed Database:** In the absence of an explicit session context (`SET LOCAL app.current_principal_id`), all queries against tenant tables return zero rows. The application role `kanban_app` is stripped of `SUPERUSER` and `BYPASSRLS`.
+3. **Hostile Unicode Rejection:** Text ingestion rejects UTF-16 lone surrogates (`0xD800` through `0xDFFF`) prior to UTF-8 encoding, preventing memory corruptions and parser desynchronization.
+4. **Paste-Jacking Defense:** Clipboard inputs are aggressively stripped of hidden-DOM payloads, zero-width spaces, and invisible injection sequences.
+5. **AAL2 Admin Route Enforcement:** Every endpoint under `/api/v1/admin/*` and every administrative tool on `/mcp/admin` requires Authenticator Assurance Level 2 (AAL2) credentials.
+6. **95% Automated Test Coverage:** All core modules maintain at least 95% unit test coverage running on clean-DB fixtures with sub-millisecond `SAVEPOINT` isolation.
+
+---
+
+## Complete Table of Contents
+
+### System Architecture Domains
+1. [System Topology and Multi-Container Architecture](System-Topology-and-Multi-Container-Architecture) - Standalone embedded PostgreSQL Unix socket and 5-network production container stack.
+2. [Zero-Trust Security and Access Visibility](Zero-Trust-Security-and-Access-Visibility) - PostgreSQL FORCE RLS, dynamic sharing pill, access manifests, and STRIDE threat mitigation.
+3. [Multi-Card Authentication Studio](Multi-Card-Authentication-Studio) - Pluggable auth cards (OAuth2, LDAP, WebAuthn Passkeys, TOTP, Local Admin) with break-glass protection.
+4. [Canonical Markdown and Safe Media Pipeline](Canonical-Markdown-and-Safe-Media-Pipeline) - Hostile input sanitization, safe Mermaid rendering, SVG sandboxing, and media proxying.
+5. [Enterprise Whitespace and Kanban Board](Enterprise-Whitespace-and-Kanban-Board) - 5 native view layouts, 2D swimlanes, sub-16ms drag-and-drop, and the `<EmojiHint>` semantic hover system.
+6. [Ticket Screen and Work Item Features](Ticket-Screen-and-Work-Item-Features) - 960px peek drawer, 17 Plane-parity features, properties rail, and 4-tab activity stream.
+7. [Hierarchical Docs and Stickies with Smart Promotion](Hierarchical-Docs-and-Stickies-with-Smart-Promotion) - ltree page trees, color-coded sticky masonry, and lossless AI-assisted promotion to Docs.
+8. [Blinking Cursor Sparkle Completion Engine](Blinking-Cursor-Sparkle-Completion-Engine) - Sub-300ms inline Fill-In-the-Middle (FIM) ghost text with surgical right-click disambiguation.
+9. [Multi-Provider AI Engine and Runners](Multi-Provider-AI-Engine-and-Runners) - OpenAI, Ollama, Gemini integrations, local CLI pipe harnesses (`agy -p`, `codex -p`), and mTLS runners.
+10. [Three-Surface MCP Server Architecture](Three-Surface-MCP-Server-Architecture) - Dedicated streamable endpoints (`/mcp/agent`, `/mcp/docs`, `/mcp/admin`) with InlineSafeDumper YAML.
+11. [Universal Object Graph and Link Auditor](Universal-Object-Graph-and-Link-Auditor) - Unified object spine, 13 typed object relationships, and automated invalid link detection/purging.
+12. [Admin Custom Scripted Fields and Sandbox](Admin-Custom-Scripted-Fields-and-Sandbox) - Wasmtime (Tier A) and nsjail (Tier B) sandboxed execution with cryptographic tier escalation.
+13. [ScriptRunner Workflows and Transition Interceptors](ScriptRunner-Workflows-and-Transition-Interceptors) - Synchronous transition validators/mutators and asynchronous AI agent gates.
+14. [Clean-DB Testing and Governance Gates](Clean-DB-Testing-and-Governance-Gates) - Fast parallel test execution, tmpfs template database, pluggable AI fixtures, and CI/CD validation.
+15. [Production Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook) - Single-command standalone promotion, encrypted KBBAK1 backup format, and disaster recovery.
+16. [Plane Migration and Cutover Runbook](Plane-Migration-and-Cutover-Runbook) - 7-phase zero-downtime cutover plan, dry-run reconciliation, and rollback procedures.
+17. [Real-Time Web and WebSocket Architecture](Real-Time-Web-and-WebSocket-Architecture) - Distributed WebSocket hub, connection throttling, channel subscriptions, and board state synchronization.
+
+### Reference Manuals & Verification Matrices
+- [MCP Tools Reference (27 Tools)](MCP-Tools-Reference) - Exhaustive specification of all 27 MCP tools, parameter schemas, LOD tiers, and destructive token workflows.
+- [REST API Architecture and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide) - Technical guide to the 184-route FastAPI backend, interactive OpenAPI documentation, and TypeScript SDK.
+- [User Tasks and QA Verification Matrix](User-Tasks-and-QA-Matrix) - Verification audit mapping tasks UT-01 through UT-16 to live browser checks and screenshot deliverables.
+- [Architecture Delta and Gap Analysis](Architecture-Delta-and-Missing-Features) - Forensic analysis of specification requirements versus codebase implementation and tracking backlog.
