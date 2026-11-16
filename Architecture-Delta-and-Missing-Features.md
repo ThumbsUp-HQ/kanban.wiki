@@ -126,7 +126,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 3: Zero-Trust Security Architecture & Explicit Sharing Visibility (#1)
+### Section 3: Zero-Trust Security Architecture & Explicit Sharing Visibility (Req 1)
 
 - **Target Architectural Contract:**
   - Unified Principal model: `principals` table (`USER`, `GROUP`, `AGENT`, `SCRIPT_EPHEMERAL`, `SERVICE_PRINCIPAL`), materialized `principal_group_closure` (cycle-rejecting trigger, depth <= 8).
@@ -147,7 +147,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 4: Multi-Card Pluggable Authentication Studio (#6)
+### Section 4: Multi-Card Pluggable Authentication Studio (Req 6)
 
 - **Target Architectural Contract:**
   - `auth_provider_cards` table with envelope encryption (`MASTER_KEK` / DEK wrapping).
@@ -173,7 +173,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 5: Auto-Converted Canonical Markdown Pipeline & Safe Mermaid, Pictures & SVG (#5, #10)
+### Section 5: Auto-Converted Canonical Markdown Pipeline & Safe Mermaid, Pictures & SVG (Req 5, Req 10)
 
 - **Target Architectural Contract:**
   - Canonical Markdown-only in DB: zero `*_html` or `*_ast` columns.
@@ -193,7 +193,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 6: Breathable Enterprise Whitespace, <EmojiHint> Hover System & Kanban Board (#9, #15)
+### Section 6: Breathable Enterprise Whitespace, <EmojiHint> Hover System & Kanban Board (Req 9, Req 15)
 
 - **Target Architectural Contract:**
   - Spatial tokens: generous Jira- and Vibe-Kanban-surpassing breathable whitespace (`tokens.css`, `324px` lanes, `16px 18px` card padding, `960px` drawer).
@@ -215,7 +215,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 7: Enterprise Ticket Screen & Complete 17-Feature Specification (#8a - #8q)
+### Section 7: Enterprise Ticket Screen & Complete 17-Feature Specification (Features 8a-8q)
 
 - **Target Architectural Contract:**
   - Split drawer: 960px width (`640px` prose + `320px` properties rail).
@@ -249,7 +249,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 8: Hierarchical Docs, Pages & Project Stickies with Smart Promotion (#11)
+### Section 8: Hierarchical Docs, Pages & Project Stickies with Smart Promotion (Req 11)
 
 - **Target Architectural Contract:**
   - Two-surface knowledge lifecycle: `Docs` Tab (nested `ltree` tree `max_depth <= 10`, canonical Markdown, version history, outline rail) vs Project `Stickies` (6-color scratchpads: amber, mint, sky, lavender, coral, slate).
@@ -270,7 +270,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 9: Blinking Cursor Sparkle (`✨`) Completion & Surgical Right-Click Engine (#7)
+### Section 9: Blinking Cursor Sparkle (`✨`) Completion & Surgical Right-Click Engine (Req 7)
 
 - **Target Architectural Contract:**
   - Caret portal state machine: `IDLE` -> `TYPING` (>=4 chars) -> `FETCHING` (320ms pause) -> `READY_BLINKING` (<150ms p95) -> `ACCEPTED` (Right-click <=28px or on ✨, left-click ✨, Tab) / `DISMISSED` (Esc, cursor move, mismatch).
@@ -290,7 +290,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 10: Multi-Provider AI Engine & CLI / Remote Harnesses (#2: agent/)
+### Section 10: Multi-Provider AI Engine & CLI / Remote Harnesses (Req 2: agent/)
 
 - **Target Architectural Contract:**
   - Vendor-neutral `LLMProvider` protocol: `OpenAI`, `Ollama`, `Gemini`, `Anthropic/Codex`.
@@ -311,7 +311,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 11: Three-Surface Intent-Driven MCP Server (#12: mcp/)
+### Section 11: Three-Surface Intent-Driven MCP Server (Req 12: mcp/)
 
 - **Target Architectural Contract:**
   - Surface separation: `/mcp/agent`, `/mcp/docs`, `/mcp/admin`.
@@ -339,7 +339,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 12: Universal Object Graph Canonical Markdown DDL & Invalid Link Auditor (#13a - #13j)
+### Section 12: Universal Object Graph Canonical Markdown DDL & Invalid Link Auditor (Items 13a-13j)
 
 - **Target Architectural Contract:**
   - Shared-PK `objects` registry across 9 kinds (`issue`, `sticky`, `doc`, `user`, `project`, `cycle`, `module`, `view`, `page`).
@@ -358,7 +358,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 13: Admin-Only Custom Scripted Fields & Tiered Privilege Escalation (#14)
+### Section 13: Admin-Only Custom Scripted Fields & Tiered Privilege Escalation (Req 14)
 
 - **Target Architectural Contract:**
   - Admin-only definition gate: standard users cannot define custom scripted fields.

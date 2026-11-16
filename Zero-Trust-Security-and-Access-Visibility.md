@@ -2,7 +2,7 @@
 
 ## Overview
 
-Security is Priority #0 in 👍kanban. Rather than relying on fragile application-level checks or leaky implicit permissions, 👍kanban implements an uncompromising zero-trust architecture. Every request, query, and agent invocation is authenticated, scoped, and strictly evaluated against mathematical access invariants.
+Security is Priority 0 in 👍kanban. Rather than relying on fragile application-level checks or leaky implicit permissions, 👍kanban implements an uncompromising zero-trust architecture. Every request, query, and agent invocation is authenticated, scoped, and strictly evaluated against mathematical access invariants.
 
 Key security pillars:
 1. **Hardware-Enforced Database RLS:** PostgreSQL `FORCE ROW LEVEL SECURITY` is enabled across 100% of tenant tables.

@@ -62,7 +62,7 @@ flowchart TD
 
 ## The Complete 17 Enterprise Ticket Features
 
-👍kanban implements the full suite of 17 enterprise work item features (`#8a` through `#8q`):
+👍kanban implements the full suite of 17 enterprise work item features (`8a` through `8q`):
 
 | # | Feature Identifier | Implementation Details |
 | :--- | :--- | :--- |
