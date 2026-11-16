@@ -1,6 +1,6 @@
 # 👍kanban User Task & Architecture QA Verification Matrix
 
-> **Purpose:** This document maps every functional domain in [`docs/ARCHITECTURE_AND_PRODUCT_SPEC.md`](./ARCHITECTURE_AND_PRODUCT_SPEC.md) (Sections 1-15) to concrete human user tasks, live `/browser` verification scenarios, screenshot deliverables, and API/MCP schema audits.
+> **Purpose:** This document maps every functional domain in [System Topology and Multi-Container Architecture](System-Topology-and-Multi-Container-Architecture.md) (Sections 1-15) to concrete human user tasks, live `/browser` verification scenarios, screenshot deliverables, and API/MCP schema audits.
 
 ---
 
