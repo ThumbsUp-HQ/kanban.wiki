@@ -12,37 +12,35 @@ The engine remains dormant while an engineer is typing actively. When the author
 
 The Sparkle engine is deeply integrated into the ProseMirror Markdown editor (`agent/sparkle/` and `kanban/web/src/features/editor/sparkle/`).
 
-```
-[ User Typing in Markdown Editor ]
-                 |
-                 v (Keystroke detected)
-[ Reset Debounce Timer (300ms) ]
-                 |
-                 v (300ms elapsed with zero keystrokes)
-+--------------------------------------------------+
-|           FIM Context Extractor                  |
-| - Extracts Prefix (up to 2,000 characters)       |
-| - Extracts Suffix (up to 1,000 characters)       |
-+--------------------------------------------------+
-                 |
-                 v
-+--------------------------------------------------+
-|          Outbound Secret Scrubber                |
-| - Redacts API keys, Bearer tokens, passwords     |
-+--------------------------------------------------+
-                 |
-                 v (Dispatches async completion request)
-[ LLM Provider: OpenAI / Ollama / Gemini ]
-                 |
-                 v (Returns candidate text)
-+--------------------------------------------------+
-|          Sparkle Ghost-Text Render               |
-| - Blinking cursor transitions to ✨ indicator    |
-| - Inline ghost text displayed in editor DOM      |
-+--------------------------------------------------+
+```mermaid
+flowchart TD
+    Typing["User Typing in Markdown Editor"] -->|Keystroke detected| ResetTimer["Reset Debounce Timer (300ms)"]
+    ResetTimer -->|300ms elapsed with zero keystrokes| Extractor["FIM Context Extractor<br/>- Prefix: up to 2,000 chars<br/>- Suffix: up to 1,000 chars"]
+    Extractor --> Scrubber["Outbound Secret Scrubber<br/>Redact API keys, Bearer tokens, secrets"]
+    Scrubber -->|Dispatch async completion request| Provider["Configured LLM Provider<br/>OpenAI / Ollama / Gemini"]
+    Provider -->|Candidate text returned| SparkleRender["Sparkle Ghost-Text Render<br/>- Cursor glyph transitions to ✨<br/>- Inline ghost text displayed in editor DOM"]
+    SparkleRender -->|Tab / Enter| Accepted["Accepted into Document"]
+    SparkleRender -->|Escape / Typing| Dismissed["Dismissed & Restored"]
 ```
 
+![Editor with Mermaid Diagrams and Sparkle Completion](images/12-editor-mermaid-and-sparkle.png)
+
 ### Caret State Transitions
+
+```mermaid
+stateDiagram-v2
+    [*] --> Typing
+    Typing --> DebounceIdle: Pause typing (300ms)
+    DebounceIdle --> Typing: Keystroke detected (Abort)
+    DebounceIdle --> Fetching: Extract Context & Scrub Secrets
+    Fetching --> Typing: Keystroke detected (Abort request)
+    Fetching --> Presentation: Completion Received (✨ glyph active)
+    Presentation --> Typing: Escape or Continue Typing (Dismiss)
+    Presentation --> Accepted: Tab or Enter (Accept All)
+    Presentation --> WordAccepted: Alt+Right (Accept Next Word)
+    WordAccepted --> Presentation: Remaining Ghost Text
+    Accepted --> [*]
+```
 
 1. **Typing State:** User is typing. Ghost text is hidden, and pending requests are immediately aborted via `AbortController`.
 2. **Debounce Idle State:** After 300ms of inactivity, context extraction occurs.

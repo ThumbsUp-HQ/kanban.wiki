@@ -10,20 +10,28 @@ The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonom
 
 ## The Three Isolated MCP Surfaces
 
+```mermaid
+flowchart TD
+    subgraph Hub["👍kanban Multi-Surface MCP Server"]
+        Agent["/mcp/agent<br/>- 9 Execution & QA Tools<br/>- Token budget: <= 1,850 tokens<br/>- Zero Admin / Delete permissions"]
+        Docs["/mcp/docs<br/>- 6 Knowledge & Spec Tools<br/>- Token budget: <= 1,350 tokens<br/>- Stickies & Hierarchical Docs"]
+        Admin["/mcp/admin<br/>- 12 Lifecycle & Ops Tools<br/>- Token budget: <= 2,800 tokens<br/>- Mandatory AAL2 Protection<br/>- 2-Stage Destructive Confirmation"]
+    end
+
+    subgraph Agents["Target Consumers"]
+        CodingAgents["Autonomous Coding & QA Agents<br/>(Cursor, Claude Code, Antigravity, Codex)"]
+        DocAgents["Documentation & Knowledge Bots"]
+        AdminOperators["DevOps & Administrative Operators"]
+    end
+
+    CodingAgents --> Agent
+    DocAgents --> Docs
+    AdminOperators --> Admin
 ```
-+-------------------------------------------------------------------------------+
-|                       👍kanban Multi-Surface MCP Server                       |
-+-------------------------------------------------------------------------------+
-           |                                |                               |
-           v                                v                               v
-+-----------------------+       +-----------------------+       +-----------------------+
-|      /mcp/agent       |       |       /mcp/docs       |       |      /mcp/admin       |
-|  - 9 Execution Tools  |       |  - 6 Knowledge Tools  |       |  - 12 Lifecycle Tools |
-|  - Token budget:      |       |  - Token budget:      |       |  - AAL2 Protected     |
-|    <= 1,850 tokens    |       |    <= 1,350 tokens    |       |  - 2-Stage Destructive|
-|  - Zero Admin/Delete  |       |  - Stickies & Docs    |       |    Confirmations      |
-+-----------------------+       +-----------------------+       +-----------------------+
-```
+
+![MCP Access Studio and Key Configuration](images/13-mcp-access-studio.png)
+
+![MCP Level of Detail Tiers Studio](images/21-mcp-lod-tiers-studio.png)
 
 ### 1. `/mcp/agent` (9 Execution and QA Tools)
 Dedicated to autonomous software development, testing, and QA agents (such as Claude Code, Antigravity, and Cursor).
@@ -47,6 +55,16 @@ Dedicated to platform administrators and privileged automation operators.
 ## Token Optimization and Serializer Architecture
 
 Autonomous agents run faster and make fewer mistakes when data payloads are clean, predictable, and compact.
+
+```mermaid
+flowchart LR
+    Request["Agent Invocation<br/>e.g. read_ticket(identifier='KAN-42')"] --> Auth["Auth & Scope Check"]
+    Auth --> Resolver["EntityResolver<br/>(Translate KAN-42 to UUID)"]
+    Resolver --> DB["PostgreSQL Engine<br/>FORCE RLS Active"]
+    DB --> LODFilter["LOD Filter<br/>(summary / standard / full)"]
+    LODFilter --> Dumper["InlineSafeDumper<br/>Strip nulls, compact YAML"]
+    Dumper --> Response["Streamable Response<br/>(-35% Tokens vs JSON)"]
+```
 
 ### `InlineSafeDumper` Compact YAML Output
 While standard MCP servers return formatted JSON, 👍kanban uses a specialized YAML serializer (`mcp/yaml_out.py`):

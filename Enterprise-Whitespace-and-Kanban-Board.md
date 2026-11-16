@@ -44,12 +44,40 @@ The Kanban Board provides a real-time, interactive visual pipeline of work acros
 
 ![Kanban Board View](images/06-board-view.png)
 
+![Dark Theme Enterprise Kanban Board](images/22-dark-theme-board.png)
+
 ### Board Architecture and Performance
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Engineer / Operator
+    participant UI as React 19 Kanban Board
+    participant Store as Optimistic State Store
+    participant API as FastAPI Backend
+    participant WS as WebSocket Hub
+
+    User->>UI: Drag card from "In Progress" to "Done"
+    UI->>Store: Apply optimistic local mutation (<12ms)
+    Store-->>UI: Instantly re-render card in "Done" column
+    UI-->>User: Smooth 60 FPS visual feedback
+    Store->>API: PATCH /api/v1/issues/{id} (state: "Done")
+    alt Transition Accepted
+        API-->>Store: 200 OK & Updated Version ETag
+        API->>WS: Broadcast ISSUE_UPDATED event
+        WS-->>UI: Real-time sync to all other connected peers
+    else Transition Rejected / Gate Failed
+        API-->>Store: 409 Conflict / 422 Unprocessable
+        Store->>UI: Snap card back to "In Progress" with toast error
+    end
+```
 
 - **Sub-16ms Drag-and-Drop:** Built on lightweight HTML5 drag primitives paired with optimistic local UI mutations. When an operator moves a card across state columns, the card instantly re-renders in the destination column within 12 milliseconds, while the background API sync completes asynchronously.
 - **Virtualized Card Rendering:** Virtual scrolling allows columns to display thousands of tickets smoothly without degrading browser frame rates.
 - **State Columns:** Default workflow stages (`Backlog`, `Todo`, `In Progress`, `Done`, `Canceled`) with configurable WIP (Work In Progress) thresholds and visual warning indicators.
 - **2D Swimlane Grouping:** Operators can slice the board horizontally by Assignee, Priority, Module, or Sprint Cycle.
+
+![Filter Bar and 2D Swimlanes](images/29-filter-and-2d-swimlanes.png)
 
 ---
 
@@ -58,6 +86,18 @@ The Kanban Board provides a real-time, interactive visual pipeline of work acros
 Different engineering disciplines need distinct perspectives on the same work graph. 👍kanban provides 5 native views with instant zero-reload switching via URL query parameters (`?layout=`):
 
 ![Multi-Layout Switching: List, Table, Calendar, Timeline](images/07-list-table-calendar-timeline.png)
+
+```mermaid
+flowchart TD
+    Data["Universal Object Graph (Issues)"] --> Layouts["5 Native Layout Projections"]
+    Layouts --> Board["Board (?layout=board)<br/>Sub-16ms DnD, 2D Swimlanes, WIP Limits"]
+    Layouts --> List["List (?layout=list)<br/>3-Pane Master-Detail, Keyboard Navigation"]
+    Layouts --> Table["Table (?layout=table)<br/>Spreadsheet Grid, Multi-Select Bulk Actions"]
+    Layouts --> Calendar["Calendar (?layout=calendar)<br/>Monthly/Weekly Grid, Date Drag Scheduling"]
+    Layouts --> Timeline["Timeline (?layout=timeline)<br/>Gantt Dependencies, Critical Path Analysis"]
+```
+
+![Global Command Palette for Rapid View Switching](images/23-command-palette.png)
 
 ### 1. Board View (`?layout=board`)
 Interactive Kanban board with optimistic drag-and-drop, horizontal swimlanes, and live state columns.

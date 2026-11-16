@@ -18,6 +18,52 @@ Overall Implementation Status:
      - `database/models/__init__.py` omitted `WorkflowTransitionHook`, `WorkflowTransitionExecution`, and `WorkflowHookInvocation` from `database/models/workflow.py`, causing `tests/perf/test_perf_sync_hooks_sla.py` collection failure.
      - `mcp/tests/test_protocol.py` line 125 hardcodes a 7-tool list for `/mcp/agent`, failing against the live 9-tool server.
 
+```mermaid
+flowchart TD
+    subgraph Spec["Authoritative Spec (Sections 1-15)"]
+        S1["Sec 1: Mission & Apache-2.0"]
+        S2["Sec 2-4: Topology, Zero-Trust, Auth"]
+        S5["Sec 5-8: Content, UI Whitespace, Tickets, Docs"]
+        S9["Sec 9-11: Sparkle, AI Engine, 3-Surface MCP"]
+        S12["Sec 12-15: UOG, Sandboxes, Workflows, Clean DB"]
+    end
+
+    subgraph Verified["Verified Implementations (15/15)"]
+        V1["PostgreSQL FORCE RLS (100%)"]
+        V2["Multi-Card Auth Studio (AAL2)"]
+        V3["17-Feature Ticket Peek Drawer"]
+        V4["Three-Surface Intent MCP (27 Tools)"]
+        V5["ScriptRunner Workflow Interceptors"]
+    end
+
+    subgraph Backlog["Tracked Optimization Gaps"]
+        G1["Hybrid Vector Search (RRF)<br/>Dense embeddings active, tsvector locked"]
+        G2["Native Anthropic Provider<br/>Supported via OpenAI gateway / codex -p"]
+        G3["Web OpenAPI Snapshot Sync<br/>Export 184 routes to web artifact"]
+    end
+
+    Spec --> Verified
+    Verified -.->|Follow-up tickets| Backlog
+```
+
+---
+
+## Visual Architecture Verification
+
+The architectural implementation is verified through concrete UI and operational screens captured across the platform test suites:
+
+### Planning Dimensions: Cycles and Modules
+Implementation of sprint cycles and functional milestone tracking matching Section 7 and 11 specifications:
+
+![Cycles and Sprint Planning Interface](images/24-cycles-sprints.png)
+
+![Modules and Milestone Tracking Interface](images/25-modules-milestones.png)
+
+### Three-Surface MCP Level of Detail (LOD)
+Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `standard`, `full`) satisfying Section 11:
+
+![MCP Level of Detail Tiers Configuration](images/21-mcp-lod-tiers-studio.png)
+
 ---
 
 ## Specification Scorecard by Section

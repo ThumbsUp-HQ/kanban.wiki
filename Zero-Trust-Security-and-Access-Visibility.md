@@ -21,11 +21,18 @@ Key security pillars:
 
 Access to any resource (`Project`, `Issue`, `Doc`, `Sticky`, `View`) is determined dynamically:
 
-```
-EffectiveAccess(Principal, Resource) = 
-    WorkspaceRole(Principal, Resource.Workspace)
-    UNION ProjectRole(Principal, Resource.Project)
-    UNION ExplicitACLMask(Principal, Resource)
+```mermaid
+flowchart TD
+    User["Principal (Human / Agent)"] --> Inherited["Inherited RBAC (Workspace & Project Roles)"]
+    User --> Direct["Direct Resource ACLs (Allow & Deny Masks)"]
+    Inherited --> Combined["Effective User Access = (Inherited ∪ Allow) \ Deny"]
+    
+    subgraph AgentOBO["Agent On-Behalf-Of Clamping"]
+        Combined --> Intersect{"Intersection (∩)"}
+        KeyScope["API Key Scope Constraints<br/>(Allowed surfaces, projects, tools)"] --> Intersect
+        AgentGrant["Explicit Agent Grant"] --> Intersect
+        Intersect --> Effective["Final Effective Agent Permission"]
+    end
 ```
 
 Where:
@@ -70,6 +77,8 @@ Clicking the sharing pill reveals the **Access Manifest**:
 - **Inherited Scope:** Displays parent project and workspace inheritance paths.
 - **Auditable Effective Mask:** Shows exact read, write, share, and delete capabilities for each principal.
 
+![Access Visibility Inspector and Sharing Manifest](images/17-access-visibility-inspector.png)
+
 ### Anti-Enumeration and Timing Defense
 
 To prevent malicious actors from scanning IDs or usernames:
@@ -82,23 +91,27 @@ To prevent malicious actors from scanning IDs or usernames:
 
 Autonomous LLMs can be tricked by prompt injection into reading confidential documents and writing excerpts into public tickets. 👍kanban prevents this through **Read-Taint Tracking**:
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Agent as Autonomous Agent
+    participant Gateway as MCP Gateway Taint Engine
+    participant PrivateDoc as Confidential Doc (Tier: PRIVATE)
+    participant PublicTicket as Public Ticket (Tier: PUBLIC)
+
+    Agent->>Gateway: read_doc(id='confidential_spec')
+    Gateway->>PrivateDoc: Fetch Document
+    PrivateDoc-->>Gateway: Return Content
+    Gateway->>Gateway: Elevate Agent Session High-Water Mark to PRIVATE
+    Gateway-->>Agent: Deliver Markdown Payload
+
+    Note over Agent: Later in conversation...
+    Agent->>Gateway: update_ticket(id='public_bug', body=...)
+    Gateway->>Gateway: Check Destination Scope (PUBLIC) vs High-Water Mark (PRIVATE)
+    Gateway-->>Agent: 403 Forbidden (CROSS_SCOPE_TAINT_CONFIRMATION_REQUIRED)
 ```
-+-------------------+       Reads Secret Doc        +-------------------+
-|  Autonomous Agent | ----------------------------> | Confidential Doc  |
-+-------------------+                               |  (Taint: PRIVATE) |
-         |                                          +-------------------+
-         | Attempts Write to Public Ticket
-         v
-+-----------------------------------------------------------------------+
-|                       MCP Gateway Taint Engine                        |
-|                                                                       |
-|  Agent Session High-Water Mark: PRIVATE                               |
-|  Destination Target Scope: PUBLIC                                     |
-|                                                                       |
-|  Result: BLOCKED                                                      |
-|  Error: CROSS_SCOPE_TAINT_CONFIRMATION_REQUIRED                       |
-+-----------------------------------------------------------------------+
-```
+
+![Agent Kill Switch and Immediate Session Revocation](images/18-agent-kill-switch.png)
 
 When an agent reads a resource with an elevated confidentiality label, its session high-water mark increases. Any subsequent write operation to a lower-privilege target is halted immediately with an error requiring human operator confirmation.
 

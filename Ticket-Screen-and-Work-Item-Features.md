@@ -26,6 +26,32 @@ Clicking any card on the board or list opens the ticket in an expansive 960px si
 
 ![Ticket Peek Drawer with 17 Features](images/09-ticket-peek-drawer.png)
 
+```mermaid
+flowchart TD
+    subgraph DrawerLayout["960px Ticket Peek Drawer Structure"]
+        Header["Header Bar<br/>- Identifier (🏷️) & Title<br/>- Subscribe (🔔), Copy Link (🔗)<br/>- Access Pill (🛡️), Fullscreen Toggle"]
+        
+        subgraph MainContent["Main Content Area"]
+            Editor["ProseMirror Editor<br/>- Canonical UTF-8 Markdown<br/>- Sparkle FIM Completion (✨)<br/>- Live Mermaid & Media Rendering"]
+            Subtasks["Sub-Issues & Checklists<br/>- Drag-and-drop reordering<br/>- Blocker resolution tracking"]
+            Activity["4-Tab Activity Stream<br/>- All, Comments, History, 🤖 Gates"]
+        end
+        
+        subgraph PropertiesRail["Right-Hand Properties Rail"]
+            StateProp["State & Workflow Transitions"]
+            PriorityProp["Priority Tiering (Urgent..None)"]
+            AssigneeProp["Assignees (Users, Groups, Agents)"]
+            CycleProp["Cycle (Sprint) & Module Binding"]
+            DatesProp["Start & Due Date Pickers"]
+            CustomFields["Custom Scripted Fields (🧪)"]
+            BlastRadius["Destructive Action Controls"]
+        end
+    end
+    
+    Header --> MainContent
+    MainContent --- PropertiesRail
+```
+
 ### Zero-Remount Architecture
 
 - **URL Synchronization:** Drawer state is synchronized with the URL (`/projects/KAN/issues?peek=KAN-12`). Refreshing or sharing the URL opens the exact drawer context.
@@ -57,3 +83,24 @@ Clicking any card on the board or list opens the ticket in an expansive 960px si
 | **15** | **Custom Scripted Fields (`🧪`)** | Dynamic fields computed by sandboxed Wasmtime/nsjail scripts with execution badges. |
 | **16** | **4-Tab Activity Feed** | Tabbed stream: `All`, `Comments` (with Markdown & mentions), `History` (audit trail), `🤖 Gates` (agent reviews). |
 | **17** | **Destructive Action Safety** | 2-stage blast-radius preview modal detailing affected children and links before archive or deletion. |
+
+---
+
+## Detailed Visual Inspection of Ticket Features
+
+### 4-Tab Activity Feed and Audit History
+The activity feed separates human conversation from automated audit logs and AI agent gate reviews:
+
+![Activity Stream and Audit History](images/28-activity-stream-audit.png)
+
+### Sprints, Cycles, and Functional Modules
+Work items bind directly to sprint cycles and functional modules with real-time velocity roll-ups:
+
+![Sprint Cycle Planning and Velocity Tracking](images/24-cycles-sprints.png)
+
+![Functional Module Hierarchy and Progress Tracking](images/25-modules-milestones.png)
+
+### Blast Radius Deletion Warning Modal
+Two-stage deletion safety calculates the ripple impact across child issues, dependencies, and doc links:
+
+![Delete Blast Radius Warning Modal](images/20-delete-blast-radius.png)

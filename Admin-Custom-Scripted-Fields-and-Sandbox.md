@@ -34,32 +34,19 @@ Administrators manage custom fields through the visual studio at `/projects/KAN/
 
 When a work item is created or updated, active custom field scripts are executed within an isolated multi-tier sandbox:
 
+```mermaid
+flowchart TD
+    Update["Work Item Updated: State / Properties Changed"] --> Dispatcher["Sandbox Dispatcher (kanban/sandbox/)"]
+    
+    Dispatcher -->|Lightweight Math / String Formats| TierA["Tier A: Wasmtime Engine<br/>- In-process WebAssembly<br/>- Sub-millisecond execution (<1ms)<br/>- Zero OS syscall capability<br/>- Memory capped at 16 MB"]
+    Dispatcher -->|Complex Logic / Scripts| TierB["Tier B: nsjail Container Jail<br/>- Linux namespaces (CLONE_NEWNET)<br/>- Read-only root filesystem<br/>- CPU timeout: 5 sec, Memory: 512 MB"]
+    
+    TierA --> Verify["Verify Computed Value vs Pydantic Schema"]
+    TierB --> Verify
+    Verify --> Store["Recorded in work item properties JSONB"]
 ```
-[ Work Item Updated: State / Properties Changed ]
-                        |
-                        v
-+---------------------------------------------------------------+
-|                      Sandbox Dispatcher                       |
-+---------------------------------------------------------------+
-           |                                        |
-           v (Lightweight Math / Strings)           v (Complex Logic / Scripts)
-+----------------------------------+     +----------------------------------+
-|      Tier A: Wasmtime Engine     |     |       Tier B: nsjail Runner      |
-|  - In-process WebAssembly        |     |  - Hardened Linux namespace jail |
-|  - Sub-millisecond execution     |     |  - Memory capped at 512 MB       |
-|  - Zero OS syscall capability    |     |  - CPU execution limit: 5 sec    |
-|  - Memory capped at 16 MB        |     |  - Zero network routing          |
-+----------------------------------+     +----------------------------------+
-                        |                                   |
-                        +-----------------+-----------------+
-                                          |
-                                          v
-+---------------------------------------------------------------+
-|                  Computed Field Value Returned                |
-|  - Value verified against schema definition                   |
-|  - Recorded in work item properties JSONB                     |
-+---------------------------------------------------------------+
-```
+
+![Custom Fields on Ticket Properties Rail](images/36-rail-custom-fields.png)
 
 ### Tier A: WebAssembly Runtime (Wasmtime)
 - Runs compiled WebAssembly modules in-process.
@@ -78,6 +65,25 @@ When a work item is created or updated, active custom field scripts are executed
 ## Ephemeral Scoped Tokens and Tiered Privilege Escalation
 
 Custom scripts often need to query project metadata (such as counting open bugs or reading cycle end dates). To prevent privilege leakage:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Script as Custom Scripted Field
+    participant Gate as Authorization Gate
+    participant Admin as Server/Workspace Admin (AAL2)
+    participant TokenService as Ephemeral Token Minter
+
+    Note over Script,TokenService: Default Execution: Project Scoped
+    Script->>Gate: Execute with default Project-scoped ephemeral token
+    
+    Note over Script,TokenService: Escalation Request: Workspace or Server
+    Script->>Gate: Request Escalated Scope (WORKSPACE or SERVER)
+    Gate->>Admin: Display Unmissable Blast Radius Warning Banner
+    Admin->>Gate: Cryptographic Signature with AAL2 Confirmation
+    Gate->>TokenService: Mint Time-Limited Ephemeral Escalated Token
+    TokenService-->>Script: Deliver Ephemeral Token for Execution
+```
 
 1. **Ephemeral Project Tokens:** By default, every script executes using an ephemeral API token scoped strictly to the current **Project**. It cannot read data from other projects or workspace settings.
 2. **Cryptographic Privilege Escalation:** If a script requires broader access (such as reading data across the entire **Workspace** or querying **Server** configuration):

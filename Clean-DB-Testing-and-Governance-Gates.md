@@ -14,33 +14,15 @@ Running comprehensive integration tests against a real relational database is ty
 
 👍kanban eliminates this compromise:
 
+```mermaid
+flowchart TD
+    Init["Pre-Test Suite Initialization"] --> Template["Template Database Provisioning<br/>- Boots PostgreSQL on RAM-backed tmpfs mount<br/>- Runs all Alembic migrations via kanban_migrator<br/>- Freezes template database 'kanban_template'"]
+    Template --> Savepoint["Sub-Millisecond SAVEPOINT Isolation<br/>- Opens connection to template DB<br/>- Begins TX & creates SAVEPOINT 'test_isolation'<br/>- Drops role to 'kanban_app' with FORCE RLS active"]
+    Savepoint --> Assert["Test Execution & Assertions<br/>- Full RLS enforcement<br/>- Sub-millisecond execution"]
+    Assert --> Rollback["Zero-Disk Rollback Cleanup<br/>- Executes ROLLBACK TO SAVEPOINT 'test_isolation'<br/>- Complete database reset in <1ms<br/>- Leaves DB 100% clean for next test"]
 ```
-[ Pre-Test Suite Initialization ]
-               |
-               v
-+---------------------------------------------------------------+
-|             Template Database Provisioning                    |
-| - Boots PostgreSQL on RAM-backed tmpfs mount                  |
-| - Runs all Alembic schema migrations via kanban_migrator      |
-| - Freezes template database 'kanban_template'                 |
-+---------------------------------------------------------------+
-               |
-               v (Per Test Function / Fixture)
-+---------------------------------------------------------------+
-|               Sub-Millisecond SAVEPOINT Isolation             |
-| - Opens connection to template database                       |
-| - Begins transaction and creates SAVEPOINT 'test_isolation'   |
-| - Drops role to 'kanban_app' with FORCE RLS active            |
-+---------------------------------------------------------------+
-               |
-               v (Test executes assertions)
-+---------------------------------------------------------------+
-|                Zero-Disk Rollback Cleanup                     |
-| - Executes ROLLBACK TO SAVEPOINT 'test_isolation'             |
-| - Complete database reset in under 1 millisecond              |
-| - Leaves database 100% clean for subsequent parallel tests    |
-+---------------------------------------------------------------+
-```
+
+![Standalone Status and Runtime Health Diagnostics](images/04-standalone-status-panel.png)
 
 ### Key Performance Metrics
 - **Sub-Millisecond Cleanup:** Resetting the database state takes less than 0.8 milliseconds per test.
@@ -50,6 +32,26 @@ Running comprehensive integration tests against a real relational database is ty
 ---
 
 ## The Role Isolation Invariant (`KANBA-162`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Runner as Pytest Test Runner
+    participant Fixture as Clean-DB Fixture
+    participant PG as PostgreSQL Engine (FORCE RLS)
+
+    Runner->>Fixture: Start Test Case
+    Fixture->>PG: BEGIN TRANSACTION & SAVEPOINT test_isolation
+    Fixture->>PG: SET ROLE kanban_migrator (Superuser Privileges)
+    Fixture->>PG: Provision Workspace & Seed Records
+    Fixture->>PG: SET LOCAL ROLE kanban_app (Privilege Drop!)
+    Fixture->>PG: SET LOCAL app.current_principal_id = :test_user_id
+    Runner->>PG: Execute Test Queries & Application Logic
+    PG-->>Runner: Enforce Strict RLS (No Bypass Permitted)
+    Runner->>Fixture: Test Assertions Completed
+    Fixture->>PG: ROLLBACK TO SAVEPOINT test_isolation (<1ms)
+    PG-->>Fixture: Database Returned to Pristine State
+```
 
 A common testing hazard occurs when tests execute queries as a database superuser, inadvertently bypassing Row-Level Security policies.
 
@@ -84,3 +86,5 @@ The development pipeline enforces non-bypassable quality and security gates:
 | **Typography Gate** | `python3 scripts/check_no_dashes.py --all` | Rejects any forbidden Unicode em-dash or en-dash characters. |
 | **Forensic QA Gate** | Multi-agent passive audit (`reality-checker`) | Mandates verifiable test logs and annotated visual screenshots. |
 | **CI/CD Guardrail** | Dash CI/CD integration (`https://dash.hackedyour.info`) | Automated status monitoring, build log collection, and emergency halt on broken builds. |
+
+![System Settings and Governance Diagnostics](images/26-system-settings.png)

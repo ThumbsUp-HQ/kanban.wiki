@@ -10,41 +10,25 @@ Organizations seeking to escape SaaS paywalls, Jira seat taxes, and single-vendo
 
 ## The 7-Phase Live Cutover Protocol
 
+```mermaid
+flowchart TD
+    P1["Phase 1: Pre-Cutover Readiness & Schema Alignment<br/>- Deploy target stack, configure Multi-Card Auth<br/>- Run healthchecks and verify checksums"]
+    P2["Phase 2: Read-Only Freeze of Source Platform<br/>- Place legacy tracker in maintenance mode<br/>- Capture baseline snapshot"]
+    P3["Phase 3: Extraction & Markdown Normalization<br/>- Ingest JSON/XML export<br/>- Run Unicode Surrogate & Paste-Jacking pipeline"]
+    P4["Phase 4: Universal Object Graph Hydration & Linking<br/>- Populate UOG spine & typed object_links<br/>- Generate redirect aliases"]
+    P5["Phase 5: Six Non-Bypassable Verification Gates<br/>- Entity counts, Link Auditor, Markdown fidelity,<br/>ACL parity, MCP health, SLA latency"]
+    P6["Phase 6: DNS Cutover & Traffic Switch<br/>- Point domain to 👍kanban Caddy ingress"]
+    P7["Phase 7: Post-Cutover Monitoring & Rollback Window<br/>- 7-day read-only fallback window"]
+
+    P1 --> P2
+    P2 --> P3
+    P3 --> P4
+    P4 --> P5
+    P5 -->|Certified PASSED| P6
+    P6 --> P7
 ```
-+---------------------------------------------------------------+
-|         Phase 1: Pre-Cutover Readiness & Schema Alignment      |
-+---------------------------------------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|          Phase 2: Read-Only Freeze of Source Platform         |
-+---------------------------------------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|      Phase 3: High-Fidelity Extraction & Markdown Normalization|
-+---------------------------------------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|       Phase 4: Universal Object Graph Hydration & Linking     |
-+---------------------------------------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|      Phase 5: Six Non-Bypassable Verification Criteria Gates   |
-+---------------------------------------------------------------+
-                                |
-                                v (Certified PASSED)
-+---------------------------------------------------------------+
-|             Phase 6: DNS Cutover & Traffic Switch             |
-+---------------------------------------------------------------+
-                                |
-                                v
-+---------------------------------------------------------------+
-|      Phase 7: Post-Cutover Monitoring & Rollback Window       |
-+---------------------------------------------------------------+
-```
+
+![Standalone to Production Compose Export](images/27-standalone-compose-export.png)
 
 ### Phase 1: Pre-Cutover Readiness and Schema Alignment
 - Deploy target 👍kanban production stack.
@@ -71,6 +55,16 @@ Organizations seeking to escape SaaS paywalls, Jira seat taxes, and single-vendo
 ### Phase 5: The Six Non-Bypassable Verification Gates
 Before DNS can be redirected, the migration must pass all 6 automated verification gates:
 
+```mermaid
+flowchart LR
+    Gate1["Gate 1<br/>Entity Parity"] --> Gate2["Gate 2<br/>Link Auditor"]
+    Gate2 --> Gate3["Gate 3<br/>Markdown Fidelity"]
+    Gate3 --> Gate4["Gate 4<br/>ACL Parity"]
+    Gate4 --> Gate5["Gate 5<br/>MCP Health"]
+    Gate5 --> Gate6["Gate 6<br/>SLA Latency"]
+    Gate6 --> Cutover["Ready for Live Cutover"]
+```
+
 | Gate # | Verification Gate | Success Threshold |
 | :---: | :--- | :--- |
 | **1** | **Entity Count Parity** | 100% match across issues, states, cycles, modules, comments, and attachments. |
@@ -96,3 +90,5 @@ If a critical business blocker occurs during the cutover window:
 1. **Revert DNS:** Immediately restore DNS routing to the legacy tracker cluster.
 2. **Delta Capture:** Run `uv run kanban-ctl cutover verify` / inspect `activity_records` since cutover to extract any tickets updated in 👍kanban during the live window.
 3. **Reconcile:** Re-apply the delta diff into the source tracker to ensure zero data loss.
+
+![Workspace Home After Successful Cutover](images/05-workspace-home.png)

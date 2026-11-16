@@ -13,32 +13,12 @@ The storage and rendering of rich text is a primary vector for both data corrupt
 
 ## Ingestion Sanitization Architecture
 
-```
-[ User Input / Clipboard / API Payload ]
-                 |
-                 v
-+--------------------------------------------------+
-|               Unicode Surrogate Guard            |
-| - Scans codepoints for 0xD800 <= ord(c) <= 0xDFFF|
-| - Rejects malformed UTF-16 lone surrogates       |
-+--------------------------------------------------+
-                 |
-                 v
-+--------------------------------------------------+
-|           Hidden-DOM Paste-Jacking Pruner        |
-| - Strips zero-width spaces (U+200B..U+200D)      |
-| - Removes display:none / opacity:0 hidden nodes  |
-+--------------------------------------------------+
-                 |
-                 v
-+--------------------------------------------------+
-|         Auto-Format Conversion Engine            |
-| - Auto-detects Plain Text, Markdown, or HTML     |
-| - Normalizes HTML into clean canonical Markdown  |
-+--------------------------------------------------+
-                 |
-                 v
-[ PostgreSQL Universal Object Graph (UTF-8 Text) ]
+```mermaid
+flowchart TD
+    Input["User Input / Clipboard / API Payload"] --> Surrogate["Unicode Surrogate Guard<br/>- Checks codepoints for 0xD800 <= ord(c) <= 0xDFFF<br/>- Rejects malformed UTF-16 lone surrogates"]
+    Surrogate --> DOMPrune["Hidden-DOM Paste-Jacking Pruner<br/>- Strips zero-width chars (U+200B..U+200D)<br/>- Removes display:none / opacity:0 hidden nodes"]
+    DOMPrune --> Normalizer["Auto-Format Conversion Engine<br/>- Auto-detects Plain Text, Markdown, or HTML<br/>- Normalizes HTML to clean CommonMark"]
+    Normalizer --> DB["PostgreSQL Universal Object Graph<br/>(Clean UTF-8 Canonical Markdown Text)"]
 ```
 
 ### 1. Unicode Lone Surrogate Rejection
@@ -82,6 +62,8 @@ Mermaid diagram code blocks (````mermaid ... ````) are parsed and rendered direc
 - **Zero DOM Access:** The worker thread has zero access to the document DOM, session cookies, or local storage.
 - **Instant Preview:** Changes in diagram definitions update live as the author types.
 
+![Mermaid Diagram Rendered Inside Work Item Description](images/31-mermaid-rendered-ticket.png)
+
 ### Vector Graphics and SVG Sandboxing
 
 SVG files uploaded or embedded in documentation can contain malicious `<script>` tags or event handlers (`onload`, `onerror`).
@@ -94,3 +76,25 @@ When documentation references external image URLs, the image is retrieved throug
 - **Private Subnet Blocking:** The media proxy forbids connections to loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), and private RFC 1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
 - **IP Leak Prevention:** Users viewing tickets do not expose their local IP address or browser fingerprint to external third-party image hosts.
 - **Content-Type Validation:** Responses are validated to ensure only genuine image MIME types (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) are proxied.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Browser as User Browser
+    participant App as Media Proxy (/api/v1/media)
+    participant DNS as DNS Resolver & IP Validator
+    participant Ext as Remote Image Host
+
+    Browser->>App: GET /api/v1/media?url=https://example.com/spec.png
+    App->>DNS: Resolve Hostname to IP
+    alt IP in RFC 1918 / Loopback / Link-Local
+        DNS-->>App: Rejected (SSRF Blocked)
+        App-->>Browser: 403 Forbidden (SSRF Violation)
+    else Public Internet IP
+        DNS-->>App: Approved Public IP
+        App->>Ext: GET Request (Strict Timeout & Max Size)
+        Ext-->>App: Image Stream
+        App->>App: Verify Image Magic Bytes & MIME Type
+        App-->>Browser: Proxied Image (Cache-Control: public, max-age=86400)
+    end
+```

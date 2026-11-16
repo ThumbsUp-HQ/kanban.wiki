@@ -10,31 +10,36 @@ Modern software engineering teams collaborate concurrently across distributed lo
 
 ## WebSocket Hub Architecture
 
+```mermaid
+flowchart TD
+    subgraph Clients["Subscribed Clients"]
+        Browser["Browser Clients (Chrome / Firefox / Safari)"]
+        Agents["Autonomous Agents & IDE Integrations"]
+    end
+
+    subgraph Gateway["WebSocket Ingress (/ws/v1)"]
+        Ingress["FastAPI WebSocket Handler<br/>- Origin header CORS check<br/>- Session cookie / Bearer token resolution<br/>- 16-connection limit per principal"]
+    end
+
+    subgraph Router["Realtime Hub Event Router"]
+        Hub["Hub Event Router (kanban/realtime/hub.py)<br/>- Channels: workspace:{id}, project:{id}, issue:{id}<br/>- RLS permission-filtered fanout<br/>- Non-blocking async backpressure queues"]
+    end
+
+    subgraph Surfaces["Live UI Surfaces"]
+        BoardUI["Board View: Instant Card Moves (<12ms)"]
+        DrawerUI["Ticket Drawer: Live Activity & Gate Timers"]
+        StickyUI["Stickies Grid: Collaborative Autosave"]
+    end
+
+    Browser --> Ingress
+    Agents --> Ingress
+    Ingress --> Hub
+    Hub --> BoardUI
+    Hub --> DrawerUI
+    Hub --> StickyUI
 ```
-[ Browser Clients: Chrome / Firefox / Safari ]   [ Autonomous Agents / IDEs ]
-                         \                             /
-                          \                           /
-                           v                         v
-+-------------------------------------------------------------------------------+
-|                       FastAPI WebSocket Ingress (/ws/v1)                      |
-|  - Validates origin header against allowed CORS list                          |
-|  - Resolves session cookie or Bearer API token                                |
-|  - Enforces 16-connection limit per principal                                 |
-+-------------------------------------------------------------------------------+
-                                        |
-                                        v
-+-------------------------------------------------------------------------------+
-|                           Realtime Hub Event Router                           |
-|  - Subscriptions: workspace:{id}, project:{id}, issue:{id}                    |
-|  - Permission-Filtered Broadcast: evaluates RLS access before fan-out         |
-|  - Backpressure handling and non-blocking event dispatch                      |
-+-------------------------------------------------------------------------------+
-                                        |
-                   +--------------------+--------------------+
-                   |                                         |
-                   v                                         v
-    [ Board View: Card Moves (12ms) ]        [ Ticket Drawer: Activity Feed ]
-```
+
+![Responsive Tablet and Mobile Layout with Live Realtime Updates](images/30-responsive-tablet-layout.png)
 
 ---
 
@@ -77,9 +82,31 @@ Clients subscribe to targeted channels based on their active view, minimizing un
 
 ## Client Resilience and Reconnection Strategy
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Connected Operator
+    participant Client as React 19 WebSocket Client
+    participant Hub as Realtime Hub
+    participant DB as PostgreSQL Ledger
+
+    Note over Client,Hub: Normal Operation (Receiving Events)
+    Hub->>Client: Event: ISSUE_MOVED (seq: 42)
+    Note over Client,Hub: Network Partition / Laptop Lid Closed
+    Client->>Client: Connection Lost! Activate Reconnecting Pill
+    Note over Client,Hub: Network Restored
+    Client->>Hub: Reconnect Handshake & Resume (last_seq: 42)
+    Hub->>DB: Query Activity Ledger WHERE seq > 42
+    DB-->>Hub: Return Events [seq: 43, 44, 45]
+    Hub-->>Client: Replay Catch-Up Events [43, 44, 45]
+    Client->>Client: Update State Store & Set Status Pill to Connected
+```
+
 Network connections in modern development environments (laptops switching networks, sleep states, VPN renegotiation) are inherently unstable.
 
 The 👍kanban web client implements robust reconnection resilience:
 - **Exponential Backoff with Jitter:** On connection loss, the client attempts reconnection starting at 500ms, doubling up to a maximum 10-second cap with random jitter to prevent connection storms.
 - **Event Sequence Numbers:** Every event payload includes a monotonically increasing `seq` integer. On reconnect, the client requests missed events since its last acknowledged sequence number, guaranteeing zero missed updates.
 - **Visual Connection Pill:** A discrete indicator in the UI status bar displays real-time WebSocket connectivity (`Connected`, `Reconnecting`, `Offline`).
+
+![Async Agent Gate States with Live Realtime Timers](images/16-async-agent-gate-states.png)

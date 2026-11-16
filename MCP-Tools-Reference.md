@@ -6,6 +6,27 @@ The 👍kanban platform exposes 27 intent-driven Model Context Protocol (MCP) to
 
 Responses are serialized using `InlineSafeDumper` compact YAML, stripping null values and empty collections to maximize LLM context efficiency and token economy.
 
+```mermaid
+flowchart TD
+    subgraph Surfaces["Three Dedicated MCP Surfaces"]
+        AgentSurf["/mcp/agent (9 Tools)<br/>Token budget: <= 1,850 tokens<br/>Target: Coding & QA Autonomous Agents"]
+        DocsSurf["/mcp/docs (6 Tools)<br/>Token budget: <= 1,300 tokens<br/>Target: Documentation & Knowledge Bots"]
+        AdminSurf["/mcp/admin (12 Tools)<br/>Token budget: <= 2,800 tokens<br/>Target: DevOps & Migration Administrators (AAL2)"]
+    end
+
+    subgraph LOD["InlineSafeDumper YAML Engine"]
+        Summary["lod='summary'<br/>Keys, titles, states only"]
+        Standard["lod='standard'<br/>Balanced properties & assignees"]
+        Full["lod='full'<br/>Exhaustive body, history & links"]
+    end
+
+    Surfaces --> LOD
+```
+
+![MCP Access Studio and Scoped Token Governance](images/13-mcp-access-studio.png)
+
+![MCP Level of Detail Tiers Studio](images/21-mcp-lod-tiers-studio.png)
+
 ---
 
 ## Surface 1: `/mcp/agent` (Execution and QA Tools)
@@ -185,6 +206,27 @@ Dedicated to technical documentation, architecture specifications, and sticky no
 ## Surface 3: `/mcp/admin` (Governance and Lifecycle Tools)
 
 Privileged administrative surface. Every request requires AAL2 credentials.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Admin Agent (AAL2)
+    participant MCP as /mcp/admin Surface
+    participant DB as PostgreSQL Engine
+
+    Note over Admin,MCP: Phase 1: Dry-Run Inspection
+    Admin->>MCP: Call purge_invalid_links(confirm=false)
+    MCP->>DB: Audit dangling links & compute blast radius
+    DB-->>MCP: 14 broken links identified
+    MCP-->>Admin: Return dry-run summary + ephemeral confirmation_token (valid 300s)
+
+    Note over Admin,MCP: Phase 2: Explicit Two-Stage Execution
+    Admin->>MCP: Call purge_invalid_links(confirm=true, confirmation_token="tok_...")
+    MCP->>MCP: Verify AAL2 session & token validity
+    MCP->>DB: BEGIN TX & DELETE dangling links & record audit event
+    DB-->>MCP: 14 rows removed
+    MCP-->>Admin: Purge executed successfully (Ledger ID recorded)
+```
 
 ### 1. `configure_workspace`
 - **Description:** Read or update workspace-level settings, themes, and default project templates.

@@ -11,6 +11,25 @@ Supported authentication card types:
 - **WebAuthn / Passkeys:** Hardware security keys (FIDO2/YubiKey) and platform biometrics (Touch ID, Windows Hello) with Relying Party display string `rp.name = "👍kanban"`.
 - **TOTP Authenticator:** Time-based one-time password second-factor enforcement.
 
+```mermaid
+flowchart TD
+    Login["/login Surface (Multi-Card Container)"] --> Cards["Ordered Cards by sort_rank"]
+    Cards --> C1["Local Admin<br/>argon2id hash"]
+    Cards --> C2["OAuth2 / OIDC<br/>Enterprise SSO & Claims"]
+    Cards --> C3["LDAPS / StartTLS<br/>Pinned TLS certs"]
+    Cards --> C4["WebAuthn Passkeys<br/>FIDO2 / TouchID / YubiKey"]
+
+    C1 --> Verify["Session Token Minting"]
+    C2 --> Verify
+    C3 --> Verify
+    C4 --> Verify
+
+    Verify --> MFA{"MFA Enforced?"}
+    MFA -->|Yes| TOTP["TOTP Second Factor / Recovery Codes"]
+    MFA -->|No| Session["AAL1 Session Minted"]
+    TOTP --> AAL2["AAL2 Session Minted (Admin-Capable)"]
+```
+
 ---
 
 ## First-Boot Setup Wizard (`/setup`)
@@ -62,7 +81,36 @@ All sensitive authentication secrets stored in the database are encrypted at res
 
 ### The `LOCKOUT_PREVENTED` Invariant
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Server Administrator
+    participant UI as Auth Studio (/admin/auth)
+    participant API as /api/v1/admin/auth/cards
+    participant DB as PostgreSQL
+
+    Admin->>UI: Toggle 'Local Admin' card to Disabled
+    UI->>API: PATCH /cards/{id} (is_active: false)
+    API->>DB: Query COUNT(active admin cards) excluding this card
+    alt Remaining Active Admin Cards == 0
+        DB-->>API: 0 Active Admin Paths Remain!
+        API-->>UI: 409 Conflict (LOCKOUT_PREVENTED)
+        UI-->>Admin: Show Error Modal: Cannot disable sole remaining admin card
+    else Remaining Active Admin Cards >= 1
+        DB-->>API: Active admin paths exist (e.g. OIDC configured)
+        API->>DB: UPDATE auth_cards SET is_active = false
+        DB-->>API: 200 OK
+        API-->>UI: Card disabled successfully
+    end
+```
+
 To eliminate administrative lockouts:
 - The system continuously evaluates the active admin authentication paths.
 - If an administrator attempts to disable or delete the sole remaining active admin card (e.g., disabling Local Admin before configuring working SSO), the mutation is rejected with error code `LOCKOUT_PREVENTED`.
 - At least one verified administrative authentication path must remain active at all times.
+
+### Multi-Factor Authentication and Recovery Codes
+
+During administrator provisioning and MFA enrollment, high-entropy single-use recovery codes are minted, cryptographically hashed, and presented to the operator:
+
+![MFA Provisioning and Recovery Codes](images/34-mfa-recovery-codes.png)

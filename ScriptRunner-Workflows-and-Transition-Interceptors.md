@@ -10,43 +10,15 @@ In traditional project management tools, workflow rules are either simple notifi
 
 ## The Transition Interceptor Pipeline
 
-```
-[ User or Agent Drags Ticket: In Progress -> Done ]
-                        |
-                        v
-+---------------------------------------------------------------+
-|                 Transition Interceptor Engine                 |
-+---------------------------------------------------------------+
-                        |
-                        v (Stage 1: Synchronous Validation)
-+---------------------------------------------------------------+
-|            Tier A Wasm / Script Validator Hook                |
-| - Verifies blocking dependencies are resolved                 |
-| - Verifies Definition of Done criteria and PR links           |
-| - Decision: PASS or VETO                                      |
-+---------------------------------------------------------------+
-                        |
-                        v (Stage 2: Synchronous Mutation)
-+---------------------------------------------------------------+
-|              Tier A Field Mutator Hook                        |
-| - Automatically sets closed_at timestamp                      |
-| - Increments cycle resolution velocity counters               |
-+---------------------------------------------------------------+
-                        |
-                        v (Stage 3: Asynchronous Gate Hold)
-+---------------------------------------------------------------+
-|              Tier B Async AI Agent Gate                       |
-| - Places card in 'pending_agent_gate' hold (⏳🤖)             |
-| - Dispatches verification to agent (CLI pipe / runner)        |
-| - Agent audits test logs, screenshots, and security gates     |
-+---------------------------------------------------------------+
-           |                                        |
-           v (Vetoed)                               v (Approved)
-+----------------------------------+     +----------------------------------+
-|          Gate Veto (🛑🤖)        |     |       Gate Approved (✅🤖)       |
-| - 240ms spring snap-back to source|     | - Card lands cleanly in Done     |
-| - Rejection reason posted to feed|     | - Verified badge recorded        |
-+----------------------------------+     +----------------------------------+
+```mermaid
+flowchart TD
+    Drag["User / Agent moves card: In Progress -> Done"] --> Interceptor["Transition Interceptor Engine"]
+    Interceptor --> Stage1["Stage 1: Synchronous Validator (Tier A Wasm)<br/>- Verify blockers resolved<br/>- Verify Definition of Done criteria & PR links"]
+    Stage1 -->|PASS| Stage2["Stage 2: Synchronous Field Mutator (Tier A)<br/>- Auto-set closed_at timestamp<br/>- Update cycle velocity counters"]
+    Stage1 -->|VETO| VetoInstant["Transition Rejected (422 Unprocessable)"]
+    Stage2 --> Stage3["Stage 3: Asynchronous Gate Hold (Tier B Async Agent)<br/>- Card enters pending_agent_gate hold (⏳🤖)<br/>- Dispatches forensic audit to agent"]
+    Stage3 -->|Approved| Approved["Gate Approved (✅🤖)<br/>Card lands cleanly in Done column"]
+    Stage3 -->|Vetoed| VetoSnap["Gate Veto (🛑🤖)<br/>240ms spring snap-back to In Progress<br/>Itemized rejection posted to activity feed"]
 ```
 
 ---
@@ -75,7 +47,18 @@ Testing workflow logic against live tickets risks corrupting sprint metrics. The
 
 When an issue transition requires complex verification (such as forensic QA certification or automated security audits), the transition operates asynchronously without blocking the user interface.
 
+```mermaid
+stateDiagram-v2
+    [*] --> InProgress
+    InProgress --> PendingGate: Move to Done (Trigger Interceptor)
+    PendingGate --> Done: Agent Certifies Criteria (✅🤖 Approved)
+    PendingGate --> InProgress: Agent Rejects (🛑🤖 240ms Snap-Back)
+    Done --> [*]
+```
+
 ![Async Agent Gate Card States and Snap-Back Lifecycle](images/16-async-agent-gate-states.png)
+
+![Board Pending Gate State in Active Sprint](images/35-board-pending-gate.png)
 
 ### The Board Interaction States
 

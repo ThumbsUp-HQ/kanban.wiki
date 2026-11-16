@@ -10,44 +10,56 @@ Licensed under the strictly permissive **Apache-2.0** license, 👍kanban elimin
 
 ## Core System Architecture
 
+```mermaid
+flowchart TD
+    subgraph Clients["Client Surfaces"]
+        SPA["React 19 SPA (Desktop, Tablet, Mobile)"]
+        Agents["Autonomous Agents (Cursor, Claude, Codex, Agy)"]
+    end
+
+    subgraph Entrypoints["API & Protocol Gateways"]
+        FastAPI["FastAPI Application Server<br/>- Multi-Card Auth (AAL2)<br/>- Canonical Markdown Pipe<br/>- WebSocket Realtime Hub<br/>- REST API (184 routes)"]
+        MCP["3-Surface MCP Server<br/>- /mcp/agent (9 tools)<br/>- /mcp/docs (6 tools)<br/>- /mcp/admin (12 tools)<br/>- InlineSafeDumper YAML"]
+    end
+
+    subgraph Core["Database Engine & Object Graph"]
+        UOG["Universal Object Graph (UOG)<br/>PostgreSQL 16 with FORCE ROW LEVEL SECURITY (100%)<br/>- Typed object_links, Spine records, Append-only Ledger<br/>- ltree Hierarchical Docs, pgvector Embeddings, Full-Text<br/>- Invalid Object Link Auditor & Purger"]
+    end
+
+    subgraph Runtimes["Execution Engines"]
+        AIEngine["AI Engine & Orchestration<br/>- OpenAI, Ollama, Gemini<br/>- agy -p, codex -p pipes<br/>- Async Gate Interceptors"]
+        Sandbox["Sandbox Execution Runtime<br/>- Tier A: Wasmtime engine<br/>- Tier B: nsjail runner<br/>- Scoped Ephemeral Tokens"]
+    end
+
+    SPA -->|HTTP / WebSocket| FastAPI
+    Agents -->|HTTP / SSE / STDIO| MCP
+    Agents -->|HTTP REST| FastAPI
+    FastAPI --> Core
+    MCP --> Core
+    Core --> AIEngine
+    Core --> Sandbox
 ```
-+-----------------------------------------------------------------------------------+
-|                                 Client Surfaces                                   |
-|   React 19 SPA (Desktop, Tablet, Mobile)   |   Autonomous Agents (Cursor, Claude) |
-+-----------------------------------------------------------------------------------+
-                                         |
-                       +-----------------+-----------------+
-                       |                                   |
-                       v (HTTP/WebSocket)                  v (HTTP/SSE)
-         +----------------------------+      +----------------------------+
-         |     FastAPI Application    |      |  3-Surface MCP Server      |
-         |  - Multi-Card Auth (AAL2)  |      |  - /mcp/agent (9 tools)    |
-         |  - Canonical Markdown Pipe |      |  - /mcp/docs  (6 tools)    |
-         |  - WebSocket Realtime Hub  |      |  - /mcp/admin (12 tools)   |
-         |  - REST API (184 routes)   |      |  - InlineSafeDumper YAML   |
-         +----------------------------+      +----------------------------+
-                       |                                   |
-                       +-----------------+-----------------+
-                                         |
-                                         v
-         +----------------------------------------------------------------+
-         |                Universal Object Graph (UOG)                    |
-         |  PostgreSQL 16 Engine with FORCE ROW LEVEL SECURITY (100%)     |
-         |  - Typed object_links, Spine records, Append-only Ledger       |
-         |  - ltree Hierarchical Docs, pgvector Embeddings, Full-Text     |
-         |  - Invalid Object Link Auditor & Purger                        |
-         +----------------------------------------------------------------+
-                                         |
-                       +-----------------+-----------------+
-                       |                                   |
-                       v                                   v
-         +----------------------------+      +----------------------------+
-         |  AI Engine & Orchestration |      |  Sandbox Execution Runtime |
-         |  - OpenAI, Ollama, Gemini  |      |  - Tier A: Wasmtime engine |
-         |  - agy -p, codex -p pipes  |      |  - Tier B: nsjail runner   |
-         |  - Async Gate Interceptors |      |  - Scoped Ephemeral Tokens |
-         +----------------------------+      +----------------------------+
-```
+
+---
+
+## Visual Tour: Platform Highlights
+
+### Enterprise Workspace and Project Hub
+The workspace home delivers clear project visibility, team velocity metrics, and seamless multi-project navigation with responsive layouts across desktop, tablet, and mobile displays.
+
+![Workspace Home and Project Overview](images/05-workspace-home.png)
+
+### Breathable Whitespace Board and High-Contrast Theming
+The core Kanban board features sub-16ms smooth drag-and-drop, semantic emoji hints, configurable WIP limits, and an enterprise dark theme for reduced eye strain during extended operational sessions.
+
+![Enterprise Whitespace Board View](images/06-board-view.png)
+
+![Dark Theme Enterprise Kanban Board](images/22-dark-theme-board.png)
+
+### Keyboard-Driven Command Palette
+Global keyboard shortcuts (`Ctrl+K` / `Cmd+K`) provide instant fuzzy navigation across tickets, documents, projects, and administrative studios without context switching.
+
+![Global Command Palette Navigation](images/23-command-palette.png)
 
 ---
 

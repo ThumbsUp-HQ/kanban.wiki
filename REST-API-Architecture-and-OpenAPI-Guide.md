@@ -10,6 +10,30 @@ Software projects that attempt to manually maintain hundreds of static wiki page
 - The web frontend generates its type-safe TypeScript API client directly from this schema (`pnpm --dir kanban/web run gen:api` producing `kanban/web/src/api/schema.gen.ts`).
 - Note on interactive explorers: `kanban/app.py` sets `docs_url=None` and `redoc_url=None` by default so the strict `Content-Security-Policy` (`script-src 'self'`, zero external CDNs) is preserved; developers browse the API via the machine-readable `/api/openapi.json`, generated `kanban/web/src/api/schema.gen.ts`, or self-documenting MCP `tools/list` + `action="help"` endpoints.
 
+```mermaid
+flowchart LR
+    subgraph Backend["FastAPI Backend Source"]
+        Pydantic["Pydantic Schemas<br/>& Field Validators"]
+        Routes["184 FastAPI Routes<br/>kanban/api/v1/*.py"]
+    end
+
+    subgraph SchemaGen["Canonical OpenAPI Export"]
+        OpenAPI["OpenAPI 3.1.0 JSON<br/>/api/openapi.json"]
+    end
+
+    subgraph Frontend["TypeScript Client & UI"]
+        TSGen["openapi-typescript<br/>pnpm run gen:api"]
+        SDK["Type-Safe Client SDK<br/>src/api/schema.gen.ts"]
+        UI["React 19 SPA<br/>Board, Drawer, Studios"]
+    end
+
+    Pydantic --> Routes
+    Routes -->|Automatic Introspection| OpenAPI
+    OpenAPI -->|Code Generation| TSGen
+    TSGen --> SDK
+    SDK --> UI
+```
+
 ---
 
 ## Documentation and Schema Endpoints
@@ -26,6 +50,34 @@ When running 👍kanban (in standalone mode or production), developers and integ
 ---
 
 ## REST API Architectural Principles
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Client / Agent
+    participant FastAPI as FastAPI Router
+    participant Auth as Auth & AAL2 Dependency
+    participant DB as PostgreSQL (FORCE RLS)
+    participant San as Markdown Sanitizer
+
+    Client->>FastAPI: HTTP PATCH /api/v1/issues/{id} (If-Match: ETag)
+    FastAPI->>Auth: Validate Session / Token & AAL2 Level
+    alt Invalid Auth or Missing AAL2
+        Auth-->>Client: 401 Unauthorized / 403 Forbidden (RFC 7807)
+    else Authenticated
+        Auth->>DB: BEGIN TX & SET LOCAL app.current_principal_id = :id
+        FastAPI->>DB: Check ETag & Select Row with RLS
+        alt ETag Mismatch (Lost Update Detected)
+            FastAPI-->>Client: 412 Precondition Failed
+        else ETag Matched
+            FastAPI->>San: Sanitize Hostile Unicode & HTML
+            San-->>FastAPI: Clean Canonical Markdown
+            FastAPI->>DB: UPDATE issue & Append Activity Ledger
+            DB-->>FastAPI: Commit TX
+            FastAPI-->>Client: 200 OK (New ETag, Sanitized Payload)
+        end
+    end
+```
 
 Every REST endpoint in 👍kanban adheres to strict architectural invariants:
 
@@ -108,3 +160,13 @@ pnpm --dir kanban/web run build
 ```
 
 This automated synchronization ensures that frontend UI components, test runners, and backend routes stay in lockstep with zero documentation lag.
+
+---
+
+## Administrative API and MCP Key Surfaces
+
+The administrative REST API operates alongside the Model Context Protocol (MCP) server, offering fine-grained permission scoping, token rotation, and runtime health diagnostics.
+
+![MCP Access Studio and Scoped Token Management](images/13-mcp-access-studio.png)
+
+![System Settings and API Diagnostics](images/26-system-settings.png)

@@ -12,20 +12,22 @@ Traditional project management databases rely on fragmented, ad-hoc foreign keys
 
 The Universal Object Graph defines 9 first-class entity kinds (`database/models/spine.py`):
 
+```mermaid
+flowchart TD
+    Spine["Universal Object Spine<br/>- id: UUIDv7 (time-ordered monotonic)<br/>- entity_kind: Enum (9 kinds)<br/>- workspace_id: UUID (mandatory tenant boundary)<br/>- access_control_list & timestamps"]
+    
+    Spine --> Issue["ISSUE"]
+    Spine --> Doc["DOC"]
+    Spine --> Sticky["STICKY"]
+    Spine --> Cycle["CYCLE"]
+    Spine --> Module["MODULE"]
+    Spine --> View["VIEW"]
+    Spine --> Page["PAGE"]
+    Spine --> Project["PROJECT"]
+    Spine --> Workspace["WORKSPACE"]
 ```
-+-------------------------------------------------------------------------------+
-|                            Universal Object Spine                             |
-|  - id: UUIDv7 (time-ordered, monotonic)                                       |
-|  - entity_kind: Enum (9 kinds)                                                |
-|  - workspace_id: UUID (mandatory tenant boundary)                            |
-|  - created_by, created_at, updated_at                                         |
-|  - access_control_list: Granular principal masks                              |
-+-------------------------------------------------------------------------------+
-        |               |               |               |               |
-        v               v               v               v               v
-    [ ISSUE ]       [ DOC ]        [ STICKY ]       [ CYCLE ]      [ MODULE ]
-    [ VIEW ]        [ PAGE ]       [ PROJECT ]     [ WORKSPACE ]
-```
+
+![Link Graph Popover and Dependency Visualization](images/19-link-graph-popover.png)
 
 ### Key Spine Invariants
 1. **Monotonic UUIDv7 Identifiers:** All objects use UUIDv7 keys, providing temporal sorting, index locality, and sub-millisecond insert performance in PostgreSQL.
@@ -64,6 +66,27 @@ In active development environments, soft deletes, project migrations, and permis
 
 The auditor continuously scans the `object_links` table, categorizing anomalies into 6 strict violation classes:
 
+```mermaid
+flowchart LR
+    Scan["Auditor Background Worker"] --> Check{"Analyze object_links"}
+    Check --> C1["1. Orphaned Source"]
+    Check --> C2["2. Orphaned Target"]
+    Check --> C3["3. Cross-Tenant Leak"]
+    Check --> C4["4. Disallowed Self-Ref"]
+    Check --> C5["5. Hierarchy Cycle"]
+    Check --> C6["6. Schema Violation"]
+    
+    C1 --> Remediate["Remediation Action"]
+    C2 --> Remediate
+    C3 --> Remediate
+    C4 --> Remediate
+    C5 --> Remediate
+    C6 --> Remediate
+    
+    Remediate --> DryRun["--dry-run: Generate Audit Report"]
+    Remediate --> Purge["--purge: Delete & Append Ledger"]
+```
+
 1. **Orphaned Source:** The source object ID does not exist in the active object spine.
 2. **Orphaned Target:** The target object ID does not exist or has been deleted.
 3. **Cross-Tenant Leak:** The source and target objects belong to different workspaces, violating tenant isolation.
@@ -84,3 +107,5 @@ kanban-ctl audit-links --purge --reason "Monthly maintenance cycle"
 ```
 
 All purged links are written to the immutable `audit_ledger` with the operator ID, timestamp, and the exact violation class, ensuring forensic traceability.
+
+![Delete Blast Radius Warning Modal](images/20-delete-blast-radius.png)

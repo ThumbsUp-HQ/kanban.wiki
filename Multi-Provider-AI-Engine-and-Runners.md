@@ -10,6 +10,31 @@ Supported provider ecosystems:
 - **Zero-Shell CLI Pipe Harnesses:** Direct pipe execution (`agy -p`, `codex -p`) running inside hardened Linux sandboxes.
 - **Remote Read-Only mTLS Runners:** Distributed runners executing builds and code inspections over encrypted WebSockets.
 
+```mermaid
+flowchart TD
+    subgraph Core["👍kanban Agent Runtime"]
+        App["FastAPI & Worker Dispatcher"]
+        Protocol["LLMProvider Interface (agent/providers/base.py)"]
+    end
+
+    subgraph Providers["Multi-Provider Implementations"]
+        OpenAI["OpenAI Provider<br/>GPT-4o, o3-mini, compatible gateways"]
+        Gemini["Google Gemini Provider<br/>Gemini 2.5 Flash / Pro (native tools)"]
+        Ollama["Local Ollama Provider<br/>Llama 3, DeepSeek-R1, Qwen 2.5"]
+        CLIPipe["Zero-Shell CLI Pipe<br/>agy -p / codex -p in nsjail"]
+        Runner["Remote mTLS Runner<br/>Encrypted WSS, read-only repo"]
+    end
+
+    App --> Protocol
+    Protocol --> OpenAI
+    Protocol --> Gemini
+    Protocol --> Ollama
+    Protocol --> CLIPipe
+    Protocol --> Runner
+```
+
+![Async Agent Gate Card States and Transition Lifecycle](images/16-async-agent-gate-states.png)
+
 ---
 
 ## Provider Architecture and Abstraction Layer
@@ -45,6 +70,21 @@ class LLMProvider(ABC):
 
 ## Zero-Shell CLI Pipe Harnesses (`agy -p` / `codex -p`)
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Engine as AI Orchestrator
+    participant Sandbox as nsjail Sandbox Runner
+    participant Model as CLI Pipe (agy -p / codex -p)
+
+    Engine->>Sandbox: Spawn isolated container (CLONE_NEWNET, read-only FS, 512MB RAM)
+    Engine->>Sandbox: Pipe prompt.json over STDIN
+    Sandbox->>Model: Execute deterministic harness without shell/bash
+    Model->>Sandbox: Generate tool call / response JSON over STDOUT
+    Sandbox-->>Engine: Structured JSON stream (Zero bash exposure)
+    Engine->>Engine: Validate response against Pydantic schema
+```
+
 Autonomous agents frequently need to inspect code, run validators, or check commit history. However, granting an LLM arbitrary bash or shell access introduces severe remote code execution (RCE) hazards.
 
 👍kanban resolves this with **Zero-Shell CLI Pipes**:
@@ -60,6 +100,14 @@ Autonomous agents frequently need to inspect code, run validators, or check comm
 # Example invocation of pipe harness:
 cat prompt.json | agy -p --sandbox-jail > response.json
 ```
+
+---
+
+## Agent Revocation and Security Controls
+
+When an agent session exhibits anomalous activity or a credential leak is detected, administrators can invoke an instant Kill Switch across all surfaces:
+
+![Agent Kill Switch and Immediate Session Revocation](images/18-agent-kill-switch.png)
 
 ---
 

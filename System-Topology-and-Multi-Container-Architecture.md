@@ -53,6 +53,21 @@ docker run -d \
 
 ### Internal Unix-Socket Architecture
 
+```mermaid
+flowchart TD
+    subgraph Standalone["Single Docker Container (thumbs-up-kanban:latest)"]
+        Supervisor["PID-1 Process Supervisor (tini / Python supervisor)"]
+        App["FastAPI Application Server<br/>(Port 8921 HTTP & WS)"]
+        PG["Embedded PostgreSQL 16 Engine<br/>Unix Domain Socket (/var/run/postgresql/.s.PGSQL.5432)<br/>listen_addresses='' (Zero TCP Exposure)"]
+        Storage["Volume Persistence Probe<br/>Mount: /var/lib/kanban/data"]
+        
+        Supervisor --> App
+        Supervisor --> PG
+        App -->|Unix Domain Socket| PG
+        PG --> Storage
+    end
+```
+
 Inside the standalone container:
 - **PID-1 Process Supervisor:** Manages the graceful startup, monitoring, and shutdown of both PostgreSQL and the ASGI application server.
 - **Embedded PostgreSQL 16:** Listens strictly on a local Unix domain socket (`/var/run/postgresql/.s.PGSQL.5432`). TCP networking for PostgreSQL is disabled (`listen_addresses = ''`), preventing network-level database intrusion.
@@ -73,28 +88,18 @@ Once the container finishes initialization, users land on the clean, breathable 
 
 For production environments, 👍kanban deploys as a multi-container stack compartmentalized across five isolated Docker networks.
 
+```mermaid
+flowchart TD
+    Proxy["Reverse Proxy (Caddy / Nginx)"] -->|edge_net| App["👍kanban App Container (FastAPI)<br/>- Uvicorn ASGI workers (UID 65532)<br/>- Multi-Card Auth & AAL2 Middleware<br/>- WebSocket Hub & Markdown Pipelines"]
+    
+    App -->|data_net| PG["PostgreSQL 16 DB<br/>- FORCE RLS (100%)<br/>- pgvector + ltree<br/>- Isolated data_net"]
+    App -->|sandbox_net| Sandbox["Sandbox Execution Runtime<br/>- Wasmtime runtime<br/>- nsjail runner<br/>- Zero data_net route"]
+    App -->|egress_llm_net| AI["External AI Providers<br/>- OpenAI, Gemini<br/>- Local Ollama<br/>- mTLS repo runners"]
 ```
-+-------------------------------------------------------------------------------+
-|                                Reverse Proxy                                  |
-|                               (Caddy / Nginx)                                 |
-+-------------------------------------------------------------------------------+
-                                        | (edge_net)
-                                        v
-+-------------------------------------------------------------------------------+
-|                        👍kanban App Container (FastAPI)                       |
-|   - Uvicorn ASGI workers (non-root UID 65532)                                 |
-|   - Multi-Card Auth & AAL2 Middleware                                         |
-|   - WebSocket Hub & Markdown Pipelines                                        |
-+-------------------------------------------------------------------------------+
-            | (data_net)                | (sandbox_net)           | (egress_llm_net)
-            v                           v                         v
-+-----------------------+   +-----------------------+   +-----------------------+
-|  PostgreSQL 16 DB     |   |  Sandbox Execution    |   |  External AI Providers|
-|  - FORCE RLS (100%)   |   |  - Wasmtime runtime   |   |  - OpenAI, Gemini     |
-|  - pgvector + ltree   |   |  - nsjail runner      |   |  - Local Ollama       |
-|  - Dedicated network  |   |  - Zero data_net route|   |  - mTLS repo runners  |
-+-----------------------+   +-----------------------+   +-----------------------+
-```
+
+![Standalone to Production Compose Export](images/27-standalone-compose-export.png)
+
+![System Settings and Production Diagnostics](images/26-system-settings.png)
 
 ### The 5-Network Isolation Matrix
 

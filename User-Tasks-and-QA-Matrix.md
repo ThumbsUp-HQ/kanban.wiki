@@ -6,6 +6,30 @@
 
 ## 1. Subagent Task Assignment Roster
 
+```mermaid
+flowchart TD
+    Spec["Authoritative Product Spec (S1-S15)"] --> QAPipeline["Forensic QA Verification Pipeline"]
+    
+    subgraph Execution["Parallel Verification Engines"]
+        Bot1["Browser QA Bot 1<br/>Board, Views, 17-Feature Ticket Screen"]
+        Bot2["Browser QA Bot 2<br/>Docs, Stickies, Markdown, Sparkle (✨)"]
+        Bot3["Browser QA Bot 3<br/>Auth, Security, MCP & Workflow Studios"]
+        MCPAudit["MCP Evaluator Bot<br/>27 Live Tool Schemas & Budgets"]
+    end
+    
+    QAPipeline --> Bot1
+    QAPipeline --> Bot2
+    QAPipeline --> Bot3
+    QAPipeline --> MCPAudit
+    
+    Bot1 --> Artifacts["Visual Proof Packet (35+ Screenshots in images/)"]
+    Bot2 --> Artifacts
+    Bot3 --> Artifacts
+    MCPAudit --> Artifacts
+    
+    Artifacts --> RealityChecker["reality-checker Forensic Audit Gate<br/>(Grade-A READY Certification)"]
+```
+
 | Subagent Role | Model Tier | Assigned Architecture Sections | Primary Deliverables |
 | :--- | :---: | :--- | :--- |
 | **Browser QA & Screenshot Bot 1: Core Board, Views & Ticket Drawer** | `flash` | **S6** (Board, Whitespace, `<EmojiHint>`), **S7** (17-Feature Ticket Screen, `?peek=` Drawer, Rail, 4-Tab Activity) | Live `/browser` human walkthrough of Workspace Home, Board, List (3-pane split), Table, Calendar, Timeline, Quick-Create (`C`), and Ticket Drawer (`?peek=`). Captures annotated screenshots into `thumbs-up-kanban.wiki/images/`. |
@@ -28,6 +52,10 @@
 | **`UT-03`** | **S4.4** | Server Admin (AAL2) | **Admin Auth Studio Management** | 1. Navigate to `/admin/auth`.<br>2. Inspect auth card list, enable/disable toggles, drag reorder, write-only secret fields, `Test Handshake` action, and `LOCKOUT_PREVENTED` break-glass guard. | Shows Auth Studio with mandatory vs. optional config sections and lockout guard.<br>[images/03-admin-auth-studio.png](images/03-admin-auth-studio.png) |
 | **`UT-04`** | **S2.2, S2.4** | Platform Operator | **Standalone Status Panel & Compose Export** | 1. Navigate to `/admin/standalone`.<br>2. Check volume persistence probe status (`/var/lib/kanban/data`), dismissible notification pill, encrypted backup trigger, and `docker-compose.yml` 5-network export tab. | Displays green/amber persistence status and copyable 5-network production Compose bundle.<br>[images/04-standalone-status-panel.png](images/04-standalone-status-panel.png) |
 
+![First-Boot Setup Wizard](images/01-first-boot-setup.png)
+
+![Multi-Card Login Screen](images/02-multi-card-login.png)
+
 ---
 
 ### Group B: Workspace Home, Multi-Layout Views & 17-Feature Ticket Screen (Spec S6, S7)
@@ -40,6 +68,10 @@
 | **`UT-08`** | **S7.1, S7.2** | Developer | **Quick-Create Work Item Modal (`C`) & Draft Toggle** | 1. Press `C` or click `+ New Work Item`.<br>2. Enter title, Markdown description, state/priority, and inspect the `✍️ Keep work-in-progress` draft checkbox. | Opens Quick-Create modal and persists new issue into active view.<br>[images/08-quick-create-modal.png](images/08-quick-create-modal.png) |
 | **`UT-09`** | **S7.1-S7.4 (`#8a`-#8q`)** | Developer / Reviewer | **Ticket Peek Drawer (`?peek=`) & 17-Feature Inspection** | 1. Click any issue card to open `?peek=KAN-1` while keeping the background board visible.<br>2. Verify properties rail (`State`, hybrid `Assignees 🏷️`, `Priority`, `Created-by 🔄`, `Dates`, `Modules`, `Cycle`, `Parent 🔒`, `Labels`).<br>3. Inspect header actions (`Subscribe 🔔`, `Copy link 🔗`, `Archive`, `Delete` blast-radius) and 4-tab Activity feed (`All`, `Comments`, `History`, `🤖 Gates`). | Background board stays mounted; drawer displays all 17 enterprise work-item features and Explicit Sharing pill.<br>[images/09-ticket-peek-drawer.png](images/09-ticket-peek-drawer.png) |
 
+![Kanban Board View](images/06-board-view.png)
+
+![Ticket Peek Drawer with 17 Features](images/09-ticket-peek-drawer.png)
+
 ---
 
 ### Group C: Canonical Markdown, Stickies, Docs & Sparkle (`✨`) AI Completion (Spec S5, S8, S9)
@@ -49,6 +81,10 @@
 | **`UT-10`** | **S8.2, S10.4** | Product Manager | **Workspace & Project Stickies + Smart AI Doc Promotion** | 1. Navigate to `/stickies` and `/projects/KAN/overview`.<br>2. Create a quick sticky note on the masonry grid.<br>3. Trigger **Promote to Doc** preview to verify AI structuring and ACL inheritance warning. | Sticky note renders on color-coded grid; promotion preview structures Markdown while preserving ACL scope.<br>[images/10-stickies-and-doc-promotion.png](images/10-stickies-and-doc-promotion.png) |
 | **`UT-11`** | **S8.1** | Technical Writer | **Hierarchical Docs (`ltree`), Outline & Version History** | 1. Navigate to `/projects/KAN/docs`.<br>2. Browse nested page tree, inspect auto-extracted heading outline rail, and view append-only version history/restore drawer. | Renders hierarchical doc tree, rich Markdown body, and version history diff/restore controls.<br>[images/11-docs-hierarchy-view.png](images/11-docs-hierarchy-view.png) |
 | **`UT-12`** | **S5.1-S5.4, S9.1-S9.3** | Engineer | **Canonical Markdown Editor, Mermaid Diagrams & Sparkle (`✨`) FIM** | 1. Open the editor (`/projects/KAN/docs` or `/__dev/editor`).<br>2. Test auto-converted paste, client-side Mermaid SVG rendering, and pause typing for `300ms` to trigger the blinking cursor Sparkle (`✨`) inline completion.<br>3. Test `Tab` or surgical right-click context menu accept. | Renders sanitized Markdown + Mermaid diagram and displays non-intrusive Sparkle ghost text.<br>[images/12-editor-mermaid-and-sparkle.png](images/12-editor-mermaid-and-sparkle.png) |
+
+![Project Stickies and Smart Promotion Modal](images/10-stickies-and-doc-promotion.png)
+
+![Editor with Mermaid Diagrams and Sparkle Completion](images/12-editor-mermaid-and-sparkle.png)
 
 ---
 
@@ -60,3 +96,7 @@
 | **`UT-14`** | **S13.1-S13.3** | Project / Server Admin | **Custom Scripted Fields (`🧪`) & Tiered Privilege Escalation** | 1. Navigate to `/projects/KAN/settings/custom-fields`.<br>2. Inspect custom field definitions, Wasm/script bindings, `🧪` computed badge on ticket rail, and AAL2 approval banner for escalated scope (`Project` -> `Workspace` -> `Server`). | Renders Custom Fields Studio and cryptographic admin approval status.<br>[images/14-custom-fields-studio.png](images/14-custom-fields-studio.png) |
 | **`UT-15`** | **S14.1-S14.4** | Workflow Architect | **Admin Workflow Transition Studio & Non-Persistent Dry-Run** | 1. Navigate to `/projects/KAN/settings/workflows`.<br>2. Select a `(from_state -> to_state)` rule, inspect ordered pipeline hooks (Tier A Wasm validator, Tier A mutator, Async Agent Interceptor `in_app_sdk` / `cli_pipe` / `remote_runner`, mutable field checkboxes).<br>3. Open the **Dry-Run Drawer**, test against a sample ticket, and inspect per-step execution results and copyable `kanban-agent validate-transition` CLI snippet. | Displays pipeline ordering studio and executes zero-persistence dry-run with step timings.<br>[images/15-workflow-transition-studio.png](images/15-workflow-transition-studio.png) |
 | **`UT-16`** | **S14.2** | Developer | **Async Agent Gate Lifecycle on Board (`⏳🤖` -> `🛑🤖` / `✅🤖`)** | 1. Inspect async agent gate card states (`/projects/KAN/issues?layout=board` or `/__dev/realtime`): live countdown timer (`⏳🤖`), `240ms` spring snap-back toast on veto (`🛑🤖`), and verified header badge (`✅🤖`). | Visualizes pending agent hold, countdown progress bar, and veto snap-back toast.<br>[images/16-async-agent-gate-states.png](images/16-async-agent-gate-states.png) |
+
+![Workflow Transition Studio and Dry-Run Drawer](images/15-workflow-transition-studio.png)
+
+![Async Agent Gate Card States and Snap-Back Lifecycle](images/16-async-agent-gate-states.png)

@@ -17,6 +17,8 @@ Project Stickies live at `/stickies` (workspace scope) and `/projects/KAN/overvi
 
 ![Project Stickies and Smart Promotion Modal](images/10-stickies-and-doc-promotion.png)
 
+![Six-Color Semantic Sticky Palette Grid](images/33-stickies-palette-grid.png)
+
 ### Stickies Architecture
 
 - **6 Semantic Color Palettes:** Amber, Emerald, Sky, Rose, Violet, and Slate cards for visual categorization.
@@ -27,6 +29,17 @@ Project Stickies live at `/stickies` (workspace scope) and `/projects/KAN/overvi
 ---
 
 ## Smart AI-Assisted Sticky-to-Doc Promotion
+
+```mermaid
+flowchart TD
+    Sticky["Scratchpad Sticky Note<br/>(Markdown text & initial thoughts)"] --> Heuristics["Debounced Complexity Heuristic<br/>- Word count > 150 words<br/>- Headings (##), tables, code blocks<br/>- Checkboxes (- [ ])"]
+    Heuristics -->|Threshold reached| RecPill["Display 'Promotion Recommended' Pill"]
+    RecPill -->|Click Promote to Doc| AIStudio["AI Promotion Studio<br/>Multi-Provider AI drafts formal structure,<br/>executive summary & sections"]
+    AIStudio --> Confirm["Operator Reviews & Accepts"]
+    Confirm --> NewDoc["Formal Hierarchical Doc (ltree)"]
+    Confirm --> Link["UOG records typed PROMOTED_TO link"]
+    Confirm --> Archive["Original sticky marked promoted & archived"]
+```
 
 As brainstorming progresses, stickies often accumulate detailed requirements, code snippets, and diagrams. 👍kanban monitors stickies using debounced complexity heuristics:
 - Word count exceeding 150 words.
@@ -49,12 +62,32 @@ Formal specifications and engineering documentation reside under the project Doc
 
 ![Hierarchical Docs Tree and Outline View](images/11-docs-hierarchy-view.png)
 
+![Three-Pane Interactive Documentation Editor](images/32-docs-three-pane-editor.png)
+
 ### PostgreSQL `ltree` Tree Engine
 
 Documentation hierarchies are modeled using PostgreSQL's native `ltree` extension (`database/models/knowledge.py`):
 - Path representations such as `workspace_1.project_kan.architecture.security`.
 - Sub-millisecond subtree queries, ancestral lookups, and branch moves.
 - Circular hierarchy prevention guaranteed by database constraints.
+
+```mermaid
+graph TD
+    Root["Root: workspace_1.project_kan"]
+    Arch["architecture (workspace_1.project_kan.architecture)"]
+    API["api (workspace_1.project_kan.api)"]
+    Sec["security (workspace_1.project_kan.architecture.security)"]
+    Perf["perf (workspace_1.project_kan.architecture.perf)"]
+    REST["rest (workspace_1.project_kan.api.rest)"]
+    MCPDoc["mcp (workspace_1.project_kan.api.mcp)"]
+
+    Root --> Arch
+    Root --> API
+    Arch --> Sec
+    Arch --> Perf
+    API --> REST
+    API --> MCPDoc
+```
 
 ### Key Capabilities of the Docs System
 

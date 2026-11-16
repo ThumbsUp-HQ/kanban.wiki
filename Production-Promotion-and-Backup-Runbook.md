@@ -12,24 +12,21 @@ Teams frequently evaluate software in a standalone environment before promoting 
 
 Moving from a single-container standalone instance (`docker run`) to the 5-network production stack (`docker compose`) takes five sequential steps:
 
+```mermaid
+flowchart TD
+    S1["Step 1: Drain Active Traffic<br/>kanban-ctl promote --drain --timeout=30s<br/>Halt requests and flush WAL"]
+    S2["Step 2: Export Production Compose Bundle<br/>kanban-ctl promote --export-compose ./deploy/prod/<br/>Generate 5-network compose and config"]
+    S3["Step 3: Transfer PostgreSQL Data Volume<br/>Copy /var/lib/kanban/data to production volume<br/>Hardware-level data preservation"]
+    S4["Step 4: Launch Production Stack<br/>docker compose -f deploy/prod/docker-compose.yml up -d<br/>Compartmentalized 5-network isolation"]
+    S5["Step 5: Post-Promotion Verification<br/>kanban-ctl health --full && kanban-ctl audit-links<br/>Verify 100% integrity"]
+
+    S1 --> S2
+    S2 --> S3
+    S3 --> S4
+    S4 --> S5
 ```
-[ Standalone Container Running ]
-               |
-               v (Step 1: Drain & Flush WAL)
-[ kanban-ctl promote --drain-connections ]
-               |
-               v (Step 2: Generate Production Compose Bundle)
-[ kanban-ctl promote --export-compose ./deploy/prod/ ]
-               |
-               v (Step 3: Transfer PostgreSQL Data Volume)
-[ Sync /var/lib/kanban/data to production postgres_data volume ]
-               |
-               v (Step 4: Launch 5-Network Multi-Container Stack)
-[ docker compose -f deploy/prod/docker-compose.yml up -d ]
-               |
-               v (Step 5: Verify Health & Run Link Audit)
-[ kanban-ctl health --full && kanban-ctl audit-links ]
-```
+
+![Standalone to Production Compose Export Modal](images/27-standalone-compose-export.png)
 
 ### Detailed Execution Steps
 
@@ -76,6 +73,25 @@ docker compose exec app kanban-ctl audit-links --dry-run
 
 👍kanban implements a unified backup format named **KBBAK1**. Rather than taking unencrypted raw SQL dumps, KBBAK1 produces an encrypted, tamper-evident bundle:
 
+```mermaid
+flowchart LR
+    subgraph Contents["KBBAK1 Archive Members"]
+        M["manifest.json<br/>(SHA-256 Checksums, Versions)"]
+        D["database.sql.gz<br/>(Complete PostgreSQL Dump)"]
+        O["object_graph.jsonl<br/>(Universal Spine & Links)"]
+        A["media/<br/>(Attachments & Visual Assets)"]
+    end
+
+    subgraph Crypto["Cryptographic Envelope"]
+        KDF["PBKDF2 KDF<br/>(600,000 Iterations)"]
+        AES["AES-256-GCM<br/>Ciphertext Stream"]
+    end
+
+    Contents --> KDF
+    KDF --> AES
+    AES --> Bundle[".kbbak1 Encrypted Bundle"]
+```
+
 ### KBBAK1 Archive Structure
 - **`manifest.json`:** Contains platform version, schema migration hash, tenant IDs, and SHA-256 checksums of all internal components.
 - **`database.sql.gz`:** Complete PostgreSQL cluster dump including all schemas, RLS policies, and extensions.
@@ -90,6 +106,8 @@ kanban-ctl backup create \
   --encrypt \
   --output /var/backups/kanban-$(date +%Y%m%d-%H%M%S).kbbak1
 ```
+
+![System Settings and Environment Configuration](images/26-system-settings.png)
 
 ---
 
