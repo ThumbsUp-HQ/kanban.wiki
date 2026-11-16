@@ -2,7 +2,7 @@
 
 ## Overview
 
-The ticket screen is the central operating surface for software engineering teams. 👍kanban delivers 100% parity with commercial issue trackers (such as Plane and Jira) while eliminating context-switching friction through its high-performance **960px Ticket Peek Drawer** and keyboard-driven **Quick-Create Modal**.
+The ticket screen is the central operating surface for software engineering teams. 👍kanban competes globally against Jira, Vibe Kanban, and legacy commercial trackers while eliminating context-switching friction through its high-performance **960px Ticket Peek Drawer** and keyboard-driven **Quick-Create Modal**.
 
 ---
 
@@ -34,7 +34,7 @@ Clicking any card on the board or list opens the ticket in an expansive 960px si
 
 ---
 
-## The Complete 17 Plane-Parity Ticket Features
+## The Complete 17 Enterprise Ticket Features
 
 👍kanban implements the full suite of 17 enterprise work item features (`#8a` through `#8q`):
 

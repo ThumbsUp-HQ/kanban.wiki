@@ -1,10 +1,10 @@
-# Plane Migration and Cutover Runbook
+# Legacy Tracker Migration and Cutover Runbook
 
 ## Overview
 
-Organizations seeking to escape SaaS paywalls and commercial lock-in require a safe, deterministic migration path. Commercial project management tools often store data in proprietary formats, making manual migration prone to data loss, dropped comments, and broken ticket linkages.
+Organizations seeking to escape SaaS paywalls, Jira seat taxes, and single-vendor agent lock-in require a safe, deterministic migration path. Legacy project management tools often store data in proprietary formats, making manual migration prone to data loss, dropped comments, and broken ticket linkages.
 
-👍kanban provides a battle-tested **7-Phase Live Cutover Protocol** (`docs/CUTOVER.md`) specifically designed for migrating from Plane (or Jira) to 👍kanban with zero data loss and minimal operational disruption.
+👍kanban provides a battle-tested **7-Phase Live Cutover Protocol** (`docs/CUTOVER.md`) designed for migrating from legacy issue trackers (such as Jira, Vibe Kanban, or self-hosted boards) to 👍kanban with zero data loss and minimal operational disruption.
 
 ---
 
@@ -49,15 +49,15 @@ Organizations seeking to escape SaaS paywalls and commercial lock-in require a s
 ### Phase 1: Pre-Cutover Readiness and Schema Alignment
 - Deploy target 👍kanban production stack.
 - Configure Multi-Card Authentication cards to match source identity providers (OIDC/SAML/LDAP).
-- Run migration pre-flight checks: `kanban-ctl migrate plane-preflight --source-url https://plane.example.com`.
+- Run migration pre-flight checks: `uv run kanban-ctl ops healthcheck` and verify source export snapshot checksums (`sha256sum -c manifest.sha256`).
 
 ### Phase 2: Read-Only Freeze of Source Platform
-- Place the legacy Plane instance into read-only maintenance mode.
+- Place the legacy tracker instance into read-only maintenance mode.
 - Notify engineering teams and pause active CI/CD webhooks.
-- Capture baseline snapshot of source PostgreSQL database.
+- Capture baseline snapshot of source database.
 
 ### Phase 3: Extraction and Markdown Normalization
-- Extract work items, cycles, modules, pages, stickies, and attachments via Plane export APIs.
+- Extract work items, cycles, modules, pages, stickies, and attachments via source tracker export APIs.
 - Pass all textual descriptions and comments through the 👍kanban **Canonical Markdown Pipeline**:
   - Rejects Unicode lone surrogates.
   - Strips hidden DOM paste-jacking sequences.
@@ -85,7 +85,7 @@ Before DNS can be redirected, the migration must pass all 6 automated verificati
 - Restart agent background workers with updated MCP endpoint URLs.
 
 ### Phase 7: Post-Cutover Monitoring and Rollback Window
-- Maintain legacy Plane instance in read-only state for a 7-day observation window.
+- Maintain legacy tracker instance in read-only state for a 7-day observation window.
 - Monitor real-time WebSocket connection stability and activity logs.
 
 ---
@@ -93,6 +93,6 @@ Before DNS can be redirected, the migration must pass all 6 automated verificati
 ## Emergency Rollback Procedure
 
 If a critical business blocker occurs during the cutover window:
-1. **Revert DNS:** Immediately restore DNS routing to the legacy Plane cluster.
-2. **Delta Capture:** Run `kanban-ctl migrate capture-delta --since-cutover` to extract any tickets created in 👍kanban during the live window.
-3. **Reconcile:** Re-apply the delta diff into Plane to ensure zero data loss.
+1. **Revert DNS:** Immediately restore DNS routing to the legacy tracker cluster.
+2. **Delta Capture:** Run `uv run kanban-ctl cutover verify` / inspect `activity_records` since cutover to extract any tickets updated in 👍kanban during the live window.
+3. **Reconcile:** Re-apply the delta diff into the source tracker to ensure zero data loss.

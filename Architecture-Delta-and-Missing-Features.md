@@ -24,13 +24,13 @@ Overall Implementation Status:
 
 | Spec Section | Title & Domain | Codebase Location | Test Coverage | Status | Primary Delta / Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Section 1** | Mission & Plane Paywall Gap Analysis | Root `LICENSE`, `pyproject.toml`, `package.json` | License audit CI | **VERIFIED** | Pure Apache-2.0 compliance, zero AGPL/GPL/SSPL runtime dependencies. |
+| **Section 1** | Mission & Enterprise SaaS Paywall Gap Analysis | Root `LICENSE`, `pyproject.toml`, `package.json` | License audit CI | **VERIFIED** | Pure Apache-2.0 compliance, zero AGPL/GPL/SSPL runtime dependencies. |
 | **Section 2** | System Topology & Container Architecture | `Dockerfile`, `docker-compose.yml`, `deploy/` | `kanban/tests/ops/` | **VERIFIED** | Embedded PG16 Unix socket in standalone mode; 5 isolated networks in production. |
 | **Section 3** | Zero-Trust Security & Sharing Visibility | `database/models/principals.py`, `mcp_read_taint.py` | `database/tests/test_p1_14_rls_*.py` | **VERIFIED** | PostgreSQL FORCE RLS active on 100% of tenant tables; read-taint high-water mark enforced. |
 | **Section 4** | Multi-Card Pluggable Authentication Studio | `database/models/auth.py`, `kanban/auth/` | `kanban/tests/auth/` | **VERIFIED** | OIDC, LDAP, WebAuthn, TOTP, Local Admin. Generic non-OIDC OAuth2 claim mapper is minimal. |
 | **Section 5** | Canonical Markdown Pipeline & Safe Media | `kanban/content/`, `kanban/media_proxy/` | `kanban/tests/content/` | **VERIFIED** | UTF-16 surrogate rejection, hidden-DOM pruner, beautiful-mermaid Web Worker, SVG sandbox. |
 | **Section 6** | Breathable Enterprise Whitespace & Board | `kanban/web/src/styles/tokens.css`, `features/board/` | `kanban/web/src/features/board/` | **VERIFIED** | 21-emoji `<EmojiHint>` system, 5 native views, 2D swimlanes, sub-16ms DnD. |
-| **Section 7** | Plane-Parity Ticket Screen (Features 8a-8q) | `kanban/web/src/features/drawer/`, `drawer-rail/` | `kanban/web/src/features/drawer/` | **VERIFIED** | 960px drawer, zero-remount expansion, all 17 features implemented. |
+| **Section 7** | Enterprise 17-Feature Ticket Screen (Features 8a-8q) | `kanban/web/src/features/drawer/`, `drawer-rail/` | `kanban/web/src/features/drawer/` | **VERIFIED** | 960px drawer, zero-remount expansion, all 17 features implemented. |
 | **Section 8** | Hierarchical Docs, Pages & Project Stickies | `database/models/knowledge.py`, `features/docs/` | `kanban/tests/api/test_stickies.py` | **VERIFIED** | ltree hierarchy, 6-color stickies, debounced complexity heuristics, lossless ACL promotion. |
 | **Section 9** | Blinking Cursor Sparkle (`✨`) Completion | `agent/sparkle/`, `editor/sparkle/` | `agent/tests/sparkle/`, Playwright | **VERIFIED** | Caret portal state machine, 6-row right-click disambiguation matrix, outbound secret scrubber. |
 | **Section 10** | Multi-Provider AI Engine & Harnesses | `agent/providers/`, `agent/runners/` | `agent/tests/providers/` | **VERIFIED** | OpenAI, Ollama, Gemini, CLI pipe (nsjail), remote WSS runner. Native Anthropic provider pending. |
@@ -44,7 +44,7 @@ Overall Implementation Status:
 
 ## Detailed Section-by-Section Delta Analysis
 
-### Section 1: Mission, Apache-2.0 Positioning & Plane Paywall Gap Analysis
+### Section 1: Mission, Apache-2.0 Positioning & Enterprise SaaS Paywall Gap Analysis
 
 - **Target Architectural Contract:** Clean-sheet Apache-2.0 platform eliminating SaaS AI paywalls and CRUD-wrapper MCP context bloat. Zero AGPL, GPL, LGPL (statically linked), or SSPL runtime dependencies. High-signal 3-surface intent MCP saving ~89% schema tokens. Sub-16ms optimistic interactions and full keyboard parity.
 - **Implementation Evidence:**
@@ -150,7 +150,7 @@ Overall Implementation Status:
 ### Section 6: Breathable Enterprise Whitespace, <EmojiHint> Hover System & Kanban Board (#9, #15)
 
 - **Target Architectural Contract:**
-  - Spatial tokens: generous Jira/Plane breathable whitespace (`tokens.css`, `324px` lanes, `16px 18px` card padding, `960px` drawer).
+  - Spatial tokens: generous Jira- and Vibe-Kanban-surpassing breathable whitespace (`tokens.css`, `324px` lanes, `16px 18px` card padding, `960px` drawer).
   - `<EmojiHint>` semantic hover system: 21-emoji vocabulary (`🛡️`, `🔒`, `⚠️`, `📴`, `🔥`, `⚡`, `🔹`, `💤`, `🤖`, `⏳🤖`, `🛑🤖`, `✅🤖`, `🏷️`, `🔄`, `✨`, `🧼`, `💡📄`, `📎`, `🔒📄`, `🔗`, `📝`), 180ms entry delay, 0ms neighbor warmup (400ms window), 120ms hover bridge, instant Tab focus, instant Escape.
   - Board ergonomics: sub-16ms optimistic drag-and-drop (`@atlaskit/pragmatic-drag-and-drop` + Base-62 fractional ranks).
   - 5 native views: Kanban, List, Table, Calendar, Timeline (Gantt).
@@ -169,7 +169,7 @@ Overall Implementation Status:
 
 ---
 
-### Section 7: Plane-Parity Ticket Screen & Complete 17-Feature Specification (#8a - #8q)
+### Section 7: Enterprise Ticket Screen & Complete 17-Feature Specification (#8a - #8q)
 
 - **Target Architectural Contract:**
   - Split drawer: 960px width (`640px` prose + `320px` properties rail).

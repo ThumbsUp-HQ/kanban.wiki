@@ -30,7 +30,7 @@
 
 ---
 
-### Group B: Workspace Home, Multi-Layout Views & Plane-Parity Ticket Screen (Spec S6, S7)
+### Group B: Workspace Home, Multi-Layout Views & 17-Feature Ticket Screen (Spec S6, S7)
 
 | Task ID | Spec Ref | User Persona | Task Title | Step-by-Step Human / Browser Verification Actions | Expected Outcome & Screenshot Target |
 | :--- | :---: | :--- | :--- | :--- | :--- |
@@ -38,7 +38,7 @@
 | **`UT-06`** | **S6.2, S6.4** | Developer | **Kanban Board View & Optimistic Drag (`<12ms`)** | 1. Navigate to `/projects/KAN/issues?layout=board`.<br>2. Verify breathable whitespace, state columns (`Backlog`, `Todo`, `In Progress`, `Done`), corporate priority badges, `<EmojiHint>` hover tooltips, and card drag-and-drop. | Columns render with virtualized cards, semantic emojis, and instant drag response.<br>[images/06-board-view.png](images/06-board-view.png) |
 | **`UT-07`** | **S6.3** | Developer / PM | **Multi-Layout Switching: List, Table, Calendar & Timeline (Gantt)** | 1. Switch layouts via `?layout=list` (3-pane split view), `?layout=table`, `?layout=calendar`, and `?layout=timeline`.<br>2. Inspect filters bar, 2D swimlane grouping, and Gantt dependency arrows (`BLOCKS`). | All 5 layouts render cleanly without full-page reloads.<br>[images/07-list-table-calendar-timeline.png](images/07-list-table-calendar-timeline.png) |
 | **`UT-08`** | **S7.1, S7.2** | Developer | **Quick-Create Work Item Modal (`C`) & Draft Toggle** | 1. Press `C` or click `+ New Work Item`.<br>2. Enter title, Markdown description, state/priority, and inspect the `✍️ Keep work-in-progress` draft checkbox. | Opens Quick-Create modal and persists new issue into active view.<br>[images/08-quick-create-modal.png](images/08-quick-create-modal.png) |
-| **`UT-09`** | **S7.1-S7.4 (`#8a`-#8q`)** | Developer / Reviewer | **Ticket Peek Drawer (`?peek=`) & 17-Feature Inspection** | 1. Click any issue card to open `?peek=KAN-1` while keeping the background board visible.<br>2. Verify properties rail (`State`, hybrid `Assignees 🏷️`, `Priority`, `Created-by 🔄`, `Dates`, `Modules`, `Cycle`, `Parent 🔒`, `Labels`).<br>3. Inspect header actions (`Subscribe 🔔`, `Copy link 🔗`, `Archive`, `Delete` blast-radius) and 4-tab Activity feed (`All`, `Comments`, `History`, `🤖 Gates`). | Background board stays mounted; drawer displays all 17 Plane-parity features and Explicit Sharing pill.<br>[images/09-ticket-peek-drawer.png](images/09-ticket-peek-drawer.png) |
+| **`UT-09`** | **S7.1-S7.4 (`#8a`-#8q`)** | Developer / Reviewer | **Ticket Peek Drawer (`?peek=`) & 17-Feature Inspection** | 1. Click any issue card to open `?peek=KAN-1` while keeping the background board visible.<br>2. Verify properties rail (`State`, hybrid `Assignees 🏷️`, `Priority`, `Created-by 🔄`, `Dates`, `Modules`, `Cycle`, `Parent 🔒`, `Labels`).<br>3. Inspect header actions (`Subscribe 🔔`, `Copy link 🔗`, `Archive`, `Delete` blast-radius) and 4-tab Activity feed (`All`, `Comments`, `History`, `🤖 Gates`). | Background board stays mounted; drawer displays all 17 enterprise work-item features and Explicit Sharing pill.<br>[images/09-ticket-peek-drawer.png](images/09-ticket-peek-drawer.png) |
 
 ---
 
