@@ -2,6 +2,7 @@
 
 - **Overview**
   - [Home](Home)
+  - [Feature Comparison Matrix](Feature-Comparison)
   - [Architecture Delta and Gap Analysis](Architecture-Delta-and-Missing-Features)
   - [User Tasks and QA Matrix](User-Tasks-and-QA-Matrix)
 
@@ -25,5 +26,6 @@
   - [17. Real-Time WebSockets](Real-Time-Web-and-WebSocket-Architecture)
 
 - **Reference Guides**
+  - [Feature Comparison Matrix (35 Features)](Feature-Comparison)
   - [MCP Tools Reference (27 Tools)](MCP-Tools-Reference)
   - [REST API and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide)

@@ -75,6 +75,8 @@ Global keyboard shortcuts (`Ctrl+K` / `Cmd+K`) provide instant fuzzy navigation 
 | **Input Sanitization** | Basic HTML strip | Hostile Unicode lone-surrogate rejection, hidden-DOM pruner, SVG sandbox |
 | **Deployment Mode** | Complex multi-service Kubernetes only | Single-container standalone (`docker run`) or full multi-container production |
 
+For an exhaustive feature-by-feature evaluation across 35 criteria, see the [Feature Comparison Matrix](Feature-Comparison).
+
 ---
 
 ## Non-Bypassable Engineering and Security Invariants
@@ -110,6 +112,7 @@ Global keyboard shortcuts (`Ctrl+K` / `Cmd+K`) provide instant fuzzy navigation 
 17. [Real-Time Web and WebSocket Architecture](Real-Time-Web-and-WebSocket-Architecture) - Distributed WebSocket hub, connection throttling, channel subscriptions, and board state synchronization.
 
 ### Reference Manuals & Verification Matrices
+- [Feature Comparison Matrix (35 Features)](Feature-Comparison) - Comprehensive capability comparison across 35 features evaluating 👍kanban against Jira, Plane, GitHub, Vibe Kanban, Businessmap, and Codebeamer.
 - [MCP Tools Reference (27 Tools)](MCP-Tools-Reference) - Exhaustive specification of all 27 MCP tools, parameter schemas, LOD tiers, and destructive token workflows.
 - [REST API Architecture and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide) - Technical guide to the 184-route FastAPI backend, interactive OpenAPI documentation, and TypeScript SDK.
 - [User Tasks and QA Verification Matrix](User-Tasks-and-QA-Matrix) - Verification audit mapping tasks UT-01 through UT-16 to live browser checks and screenshot deliverables.
