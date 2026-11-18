@@ -68,23 +68,23 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ## Specification Scorecard by Section
 
-| Spec Section | Title & Domain | Codebase Location | Test Coverage | Status | Primary Delta / Finding |
+| Spec Section | Title & Domain | Codebase Location | Implementation Status | Verification Status | Primary Delta / Finding |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Section 1** | Mission & Enterprise SaaS Paywall Gap Analysis | Root `LICENSE`, `pyproject.toml`, `package.json` | License audit CI | **VERIFIED** | Pure Apache-2.0 compliance, zero AGPL/GPL/SSPL runtime dependencies. |
-| **Section 2** | System Topology & Container Architecture | `Dockerfile`, `docker-compose.yml`, `deploy/` | `kanban/tests/ops/` | **VERIFIED** | Embedded PG16 Unix socket in standalone mode; 5 isolated networks in production. |
-| **Section 3** | Zero-Trust Security & Sharing Visibility | `database/models/principals.py`, `mcp_read_taint.py` | `database/tests/test_p1_14_rls_*.py` | **VERIFIED** | PostgreSQL FORCE RLS active on 100% of tenant tables; read-taint high-water mark enforced. |
-| **Section 4** | Multi-Card Pluggable Authentication Studio | `database/models/auth.py`, `kanban/auth/` | `kanban/tests/auth/` | **VERIFIED** | OIDC, LDAP, WebAuthn, TOTP, Local Admin. Generic non-OIDC OAuth2 claim mapper is minimal. |
-| **Section 5** | Canonical Markdown Pipeline & Safe Media | `kanban/content/`, `kanban/media_proxy/` | `kanban/tests/content/` | **VERIFIED** | UTF-16 surrogate rejection, hidden-DOM pruner, beautiful-mermaid Web Worker, SVG sandbox. |
-| **Section 6** | Breathable Enterprise Whitespace & Board | `kanban/web/src/styles/tokens.css`, `features/board/` | `kanban/web/src/features/board/` | **VERIFIED** | 21-emoji `<EmojiHint>` system, 5 native views, 2D swimlanes, sub-16ms DnD. |
-| **Section 7** | Enterprise 17-Feature Ticket Screen (Features 8a-8q) | `kanban/web/src/features/drawer/`, `drawer-rail/` | `kanban/web/src/features/drawer/` | **VERIFIED** | 960px drawer, zero-remount expansion, all 17 features implemented. |
-| **Section 8** | Hierarchical Docs, Pages & Project Stickies | `database/models/knowledge.py`, `features/docs/` | `kanban/tests/api/test_stickies.py` | **VERIFIED** | ltree hierarchy, 6-color stickies, debounced complexity heuristics, lossless ACL promotion. |
-| **Section 9** | Blinking Cursor Sparkle (`✨`) Completion | `agent/sparkle/`, `editor/sparkle/` | `agent/tests/sparkle/`, Playwright | **VERIFIED** | Caret portal state machine, 6-row right-click disambiguation matrix, outbound secret scrubber. |
-| **Section 10** | Multi-Provider AI Engine & Harnesses | `agent/providers/`, `agent/runners/` | `agent/tests/providers/` | **VERIFIED** | OpenAI, Ollama, Gemini, CLI pipe (nsjail), remote WSS runner. Native Anthropic provider pending. |
-| **Section 11** | Three-Surface Intent-Driven MCP Server | `mcp/surfaces/agent/`, `docs/`, `admin/` | `mcp/tests/` (290 tests) | **VERIFIED** | 27 total tools (9 agent, 6 docs, 12 admin). Spec text cited 8 agent tools; protocol test has stale list. |
-| **Section 12** | Universal Object Graph DDL & Link Auditor | `database/models/spine.py`, `base.py` | `database/tests/` (432 tests) | **VERIFIED** | 9 entity kinds, 13 link kinds, 6-class invalid link auditor, audited purger. |
-| **Section 13** | Custom Scripted Fields & Sandbox | `kanban/custom_fields/`, `kanban/sandbox/` | `kanban/tests/api/` | **VERIFIED** | Admin-only definition gate, Wasmtime (Tier A), nsjail (Tier B), cryptographic AAL2 escalation. |
-| **Section 14** | ScriptRunner & Transition Interceptors | `database/models/workflow.py`, `kanban/issues/` | `database/tests/test_workflow_hooks_ddl.py` | **VERIFIED** | Sync validators, sync mutators, async agent gates with pending_agent_gate hold. Export missing in init. |
-| **Section 15** | >=95% Clean-DB Testing & Governance Gates | `agent/testing/`, `agent/cli_commands/` | Monorepo CI test harnesses | **VERIFIED** | Clean-DB SAVEPOINT isolation, 6 kanban-agent validate-* CLI tools, 3 governance gates. |
+| **Section 1** | Mission & Enterprise SaaS Paywall Gap Analysis | Root `LICENSE`, `pyproject.toml`, `package.json` | **COMPLETE (100%)** | **VERIFIED** | Pure Apache-2.0 compliance, zero AGPL/GPL/SSPL runtime dependencies. |
+| **Section 2** | System Topology & Container Architecture | `Dockerfile`, `docker-compose.yml`, `deploy/` | **COMPLETE (100%)** | **VERIFIED** | Embedded PG16 Unix socket in standalone mode; sandbox target in Dockerfile; 5 isolated networks in production. |
+| **Section 3** | Zero-Trust Security & Sharing Visibility | `database/models/principals.py`, `mcp_read_taint.py` | **COMPLETE (100%)** | **VERIFIED** | PostgreSQL FORCE RLS active on 100% of tenant tables; read-taint high-water mark enforced. |
+| **Section 4** | Multi-Card Pluggable Authentication Studio | `database/models/auth.py`, `kanban/auth/` | **COMPLETE (100%)** | **VERIFIED** | OIDC, LDAP, WebAuthn, TOTP, Local Admin. USER/GROUP/AGENT principal support in Auth Studio. |
+| **Section 5** | Canonical Markdown Pipeline & Safe Media | `kanban/content/`, `kanban/media_proxy/` | **COMPLETE (100%)** | **VERIFIED** | UTF-16 surrogate rejection, hidden-DOM pruner, beautiful-mermaid Web Worker, SVG sandbox. |
+| **Section 6** | Breathable Enterprise Whitespace & Board | `kanban/web/src/styles/tokens.css`, `features/board/` | **COMPLETE (100%)** | **VERIFIED** | 21-emoji `<EmojiHint>` system, 5 native views, 2D swimlanes, sub-16ms DnD. |
+| **Section 7** | Enterprise 17-Feature Ticket Screen (Features 8a-8q) | `kanban/web/src/features/drawer/`, `drawer-rail/` | **COMPLETE (100%)** | **VERIFIED** | 960px drawer, zero-remount expansion, all 17 features implemented. |
+| **Section 8** | Hierarchical Docs, Pages & Project Stickies | `database/models/knowledge.py`, `features/docs/` | **COMPLETE (100%)** | **VERIFIED** | ltree hierarchy, 6-color stickies, debounced complexity heuristics, lossless ACL promotion. |
+| **Section 9** | Blinking Cursor Sparkle (`✨`) Completion | `agent/sparkle/`, `editor/sparkle/` | **COMPLETE (100%)** | **VERIFIED** | Caret portal state machine, 6-row right-click disambiguation matrix, outbound secret scrubber. |
+| **Section 10** | Multi-Provider AI Engine & Harnesses | `agent/providers/`, `agent/runners/` | **COMPLETE (100%)** | **VERIFIED** | OpenAI, Ollama, Gemini, CLI pipe (`codex exec -s read-only -`), remote WSS runner. |
+| **Section 11** | Three-Surface Intent-Driven MCP Server | `mcp/surfaces/agent/`, `docs/`, `admin/` | **COMPLETE (100%)** | **VERIFIED** | 27 total tools (9 agent, 6 docs, 12 admin with action-aware scope checks), OpenAPI sync verified. |
+| **Section 12** | Universal Object Graph DDL & Link Auditor | `database/models/spine.py`, `base.py` | **COMPLETE (100%)** | **VERIFIED** | 9 entity kinds, 13 link kinds, 6-class invalid link auditor, audited purger. |
+| **Section 13** | Custom Scripted Fields & Sandbox | `kanban/custom_fields/`, `kanban/sandbox/` | **COMPLETE (100%)** | **VERIFIED** | Admin-only definition gate, Wasmtime (Tier A), nsjail (Tier B sandbox), cryptographic AAL2 escalation. |
+| **Section 14** | ScriptRunner & Transition Interceptors | `database/models/workflow.py`, `kanban/issues/` | **COMPLETE (100%)** | **VERIFIED** | Sync validators, sync mutators, async agent gates with pending_agent_gate hold, E2E rework loop. |
+| **Section 15** | >=95% Clean-DB Testing & Governance Gates | `agent/testing/`, `agent/cli_commands/` | **COMPLETE (100%)** | **VERIFIED** | Clean-DB SAVEPOINT isolation, 6 kanban-agent validate-* CLI tools, 3 governance gates, >=95% unit coverage. |
 
 ---
 
