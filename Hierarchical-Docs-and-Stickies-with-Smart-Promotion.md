@@ -46,13 +46,38 @@ As brainstorming progresses, stickies often accumulate detailed requirements, co
 - Presence of structured headings (`## `), markdown tables, or fenced code blocks.
 - Multiple bullet points or task checkboxes (`- [ ]`).
 
-### The Promotion Workflow
+### The Promotion Workflow and Preview Modal
 
-When these heuristics trigger, the sticky displays a `promotion_recommended` indicator. Clicking **Promote to Doc** opens the promotion studio:
+When these heuristics trigger, the sticky displays a `promotion_recommended` indicator. Clicking **Promote to Doc** opens the interactive AI Promotion Preview Modal:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Engineer / Architect
+    participant Sticky as Stickies Board
+    participant Modal as AI Promotion Modal
+    participant AI as Multi-Provider AI Engine
+    participant DB as Universal Object Graph
+
+    User->>Sticky: Click "Promote to Doc" button
+    Sticky->>Modal: Open Promotion Preview Modal
+    Modal->>AI: Synthesize notes into formal structured document
+    AI-->>Modal: Return generated title, executive summary, sections, target project
+    User->>Modal: Inspect preview, adjust target project / ltree path
+    User->>Modal: Click "Accept & Create Doc"
+    Modal->>DB: INSERT into docs (ltree path, markdown, creator)
+    Modal->>DB: INSERT into object_links (kind: PROMOTED_TO)
+    Modal->>DB: UPDATE stickies SET state = 'promoted'
+    DB-->>Sticky: Real-time update: replace sticky with promoted stub
+```
+
+![AI Sticky to Doc Promotion Preview Modal](images/40-ai-sticky-doc-promotion-modal.png)
+
 1. **AI Structure Preview:** The multi-provider AI engine drafts formal headings, executive summaries, and organized subsections from the raw notes.
-2. **ACL Scope Preservation:** The newly created document automatically inherits the project ACL permissions and explicit sharing rules of the origin sticky.
-3. **Bidirectional Object Link:** A typed `PROMOTED_TO` link is recorded in the Universal Object Graph connecting the original sticky and the new Doc.
-4. **Clean Archival:** The original sticky is marked as promoted and archived, keeping the ideation board tidy while preserving audit history.
+2. **Target Project and Path Selection:** Operators can choose the destination project and parent document node in the `ltree` hierarchy.
+3. **ACL Scope Preservation:** The newly created document automatically inherits the project ACL permissions and explicit sharing rules of the origin sticky.
+4. **Bidirectional Object Link:** A typed `PROMOTED_TO` link is recorded in the Universal Object Graph connecting the original sticky and the new Doc.
+5. **Clean Archival & Promoted Stub:** The original sticky is converted into a promoted stub pointing to the new document URL, keeping the ideation board tidy while preserving audit history.
 
 ---
 
@@ -88,6 +113,38 @@ graph TD
     API --> REST
     API --> MCPDoc
 ```
+
+---
+
+## PageVersion Diff, Restore, and Highlight-to-Issue Linking
+
+Technical documentation evolves across releases. 👍kanban provides deep revision governance and bidirectional issue linking directly inside the editor:
+
+```mermaid
+flowchart LR
+    subgraph DocEvolution["Documentation Lifecycle"]
+        V1["PageVersion 1<br/>Initial Spec"] --> V2["PageVersion 2<br/>Architecture Review"]
+        V2 --> V3["PageVersion 3<br/>Active Production"]
+        
+        V3 -.->|Inspect Diff| DiffView["Side-by-Side Diff Modal<br/>Green additions / Red deletions"]
+        DiffView -.->|One-Click Restore| V2
+        
+        V3 -->|Highlight text| Highlight["Selection Popover<br/>'Link to Issue' / 'New Issue'"]
+        Highlight -->|typed object_link| Issue["Linked Work Item KAN-142"]
+    end
+```
+
+![Docs PageVersion Diff Restore and Highlight Linking](images/41-docs-pageversion-diff-restore.png)
+
+### 1. `PageVersion` Visual Diff and Instant Restore
+- **Immutable Revision Snapshots:** Every manual save or autosave milestone writes an immutable snapshot to `page_versions`.
+- **Side-by-Side and Unified Diffs:** Compare any two revisions with syntax-highlighted additions (green) and deletions (red).
+- **One-Click Restore:** Roll back any document to a previous revision without losing intervening history.
+
+### 2. Highlight-to-Issue Linking
+- **Inline Text Selection:** Selecting any phrase, sentence, or technical requirement inside a document displays an instant action pill.
+- **Bi-Directional Traceability:** Link the highlighted text to an existing ticket or click to spawn a new work item with the highlighted text pre-filled into the description.
+- **Universal Graph Integrity:** Creates typed `REFERENCED_IN` / `MENTIONS` links in the Universal Object Graph.
 
 ### Key Capabilities of the Docs System
 

@@ -103,6 +103,96 @@ cat prompt.json | agy -p --sandbox-jail > response.json
 
 ---
 
+## AI Providers and Token Caps Studio (`/admin/ai`)
+
+Workspace and server administrators manage LLM provider registrations, write-only API key custody, monthly token budgets, and zero-egress policies in the visual studio at `/admin/ai`.
+
+```mermaid
+flowchart TD
+    subgraph AIStudio["AI Providers & Token Caps Architecture"]
+        AdminUser["Administrator (AAL2)"] --> Reg["Register / Edit Provider"]
+        Reg --> ProvidersList["Configured Providers<br/>- OpenAI (Cloud, priority 10)<br/>- Gemini (Cloud, priority 20)<br/>- Ollama (Local Air-Gap, priority 5)"]
+        
+        ProvidersList --> AirGapCheck{"Air-Gap Policy Active?"}
+        AirGapCheck -->|Yes| BlockCloud["Cloud Providers Blocked<br/>Only Local Zero-Egress Ollama Allowed"]
+        AirGapCheck -->|No| AllowCloud["Dispatched by Priority Tier"]
+        
+        AllowCloud --> BudgetGate{"Monthly Token Budget Gate"}
+        BlockCloud --> BudgetGate
+        
+        BudgetGate -->|Within Cap| Exec["Execute Completion / Tool Call"]
+        BudgetGate -->|Cap Exceeded| Reject["429 Budget Exceeded<br/>Alert Admin to Reset or Expand Cap"]
+    end
+```
+
+![AI Providers and Token Caps Studio](images/43-admin-ai-studio-providers.png)
+
+### Key Provider Governance Features:
+1. **Write-Only API Key Custody:** API keys are submitted over encrypted TLS, stored encrypted in the database, and never echoed back to the browser.
+2. **Enterprise Air-Gap Mode:** When activated, all cloud egress to external AI services is blocked at the network layer. Only local, on-premise runtimes (such as Ollama) are authorized for completions.
+3. **Monthly Token Budgets & Ledgers:** Each provider configuration enforces monthly input/output token caps with automated rollover and audit ledger accounting.
+
+---
+
+## Agent Definitions Studio (`/admin/agents`)
+
+Administrators define and customize autonomous agent personas, tool permissions, and system prompt templates at `/admin/agents`.
+
+```mermaid
+flowchart LR
+    subgraph AgentDefFlow["Agent Definition & Validation Lifecycle"]
+        Def["Agent Definition<br/>Name, Slug, Model, Prompt Template"] --> Scope["Tool Allowlist Scoping<br/>Permitted MCP Tools (read_ticket, add_comment, etc.)"]
+        Scope --> Modal["Validation Modal (/admin/agents)<br/>Simulate test prompt against agent schema"]
+        Modal --> Verdict{"Validation Passes?"}
+        Verdict -->|Yes| Active["Registered as Active Agent Principal"]
+        Verdict -->|No| Fix["Report Schema / Prompt Errors for Correction"]
+    end
+```
+
+![Agent Definitions Studio Overview](images/44-admin-agent-definitions.png)
+
+![Agent Validation Modal](images/60-agent-validation-modal.png)
+
+### Definition Capabilities:
+- **Role and Model Mapping:** Bind specific personas (e.g. `reality-checker`, `security-auditor`, `code-reviewer`) to optimal models (Gemini 2.5 Flash, GPT-4o, DeepSeek-R1).
+- **Tool Allowlist Scoping:** Strictly restrict which MCP tools each agent principal can invoke, enforcing least privilege.
+- **Interactive Validation Modal:** Test and validate agent definitions before deploying them to live project workflows.
+
+---
+
+## Agent Runners Studio and Distributed mTLS Daemon (`/admin/agent-runners`)
+
+For heavy build verification, sandbox test execution, and isolated code review, 👍kanban deploys distributed **Agent Runners** managed through `/admin/agent-runners`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Server Administrator
+    participant Studio as Runner Studio (/admin/agent-runners)
+    participant Server as 👍kanban Orchestrator
+    participant Daemon as Remote Runner Daemon
+
+    Admin->>Studio: Click "+ Mint Runner Token"
+    Studio->>Server: Generate ephemeral enrollment token & mTLS cert
+    Server-->>Studio: Return copyable docker/cli run snippet
+    Admin->>Daemon: Launch daemon with enrollment token
+    Daemon->>Server: Establish mTLS WebSocket handshake
+    Server->>Server: Verify cryptographic certificate fingerprint
+    Server-->>Daemon: Channel verified: Runner enters "ONLINE"
+    Daemon->>Server: Heartbeat ping every 15s (CPU, RAM, active jobs)
+```
+
+![Agent Runner Studio Overview](images/45-admin-runner-studio.png)
+
+![Runner Mint Token Modal](images/61-runner-mint-token-modal.png)
+
+### Runner Infrastructure:
+- **mTLS Mutual Authentication:** Cryptographic X.509 mutual TLS guarantees that only authorized worker nodes connect to the orchestrator.
+- **Copyable Enrollment Snippets:** One-click copyable `docker run` and CLI commands for instant daemon deployment on build hosts.
+- **Heartbeat Monitoring:** Real-time visibility into runner health, active execution count, CPU load, and container status.
+
+---
+
 ## Agent Revocation and Security Controls
 
 When an agent session exhibits anomalous activity or a credential leak is detected, administrators can invoke an instant Kill Switch across all surfaces:

@@ -109,3 +109,55 @@ kanban-ctl audit-links --purge --reason "Monthly maintenance cycle"
 All purged links are written to the immutable `audit_ledger` with the operator ID, timestamp, and the exact violation class, ensuring forensic traceability.
 
 ![Delete Blast Radius Warning Modal](images/20-delete-blast-radius.png)
+
+---
+
+## Admin Link Auditor Studio (`/admin/link-auditor`)
+
+While CLI commands provide automated pipeline hooks, workspace and server administrators have access to a full forensic UI studio at `/admin/link-auditor`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Workspace / Server Admin (AAL2)
+    participant Studio as Link Auditor Studio (/admin/link-auditor)
+    participant Drawer as Inspect Link Drawer
+    participant Modal as 2-Stage Purge Modal
+    participant Engine as Auditor Engine & DB
+
+    Admin->>Studio: Navigate to /admin/link-auditor
+    Studio->>Engine: Run Integrity Scan across object_links
+    Engine-->>Studio: Return breakdown counts & keyset-paginated invalid links
+    Admin->>Studio: Click "Inspect" on flagged link
+    Studio->>Drawer: Open Inspect Link Drawer (source, target, violation rationale)
+    Admin->>Studio: Click "Purge Selected Links"
+    Studio->>Modal: Open 2-Stage Purge Confirmation Modal
+    Modal->>Admin: Require typed confirmation & reason
+    Admin->>Modal: Submit cryptographic confirmation
+    Modal->>Engine: Atomic DELETE invalid links & INSERT audit_ledger
+    Engine-->>Studio: Links purged: real-time table update
+```
+
+![Invalid Object Link Auditor Studio](images/46-admin-link-auditor.png)
+
+### 1. Six-Class Breakdown Cards
+The top of the studio displays real-time counts across the 6 anomaly classes:
+- **Dangling Source:** Source entity does not exist in the universal object graph.
+- **Dangling Target:** Target entity does not exist or has been permanently removed.
+- **Soft-Deleted Endpoint:** Endpoint entity is marked soft-deleted while link remains active.
+- **Cross-Workspace Leak:** Link crosses workspace boundaries without multi-tenant grant.
+- **Type Matrix Violation:** Link connects object kinds prohibited by the universal type matrix.
+- **Permission Severed:** Access boundary severed between linked entities.
+
+### 2. Inspect Link Drawer
+Clicking **Inspect** on any flagged row opens a detailed forensic drawer displaying full endpoint metadata, entity timestamps, link creation provenance, and specific violation details:
+
+![Inspect Link Drawer](images/47-admin-link-auditor-inspect-drawer.png)
+
+### 3. Audited Purge Modal
+To prevent accidental data loss, purging invalid links requires two-stage administrative confirmation:
+- Displays exact count of affected links and affected entity keys.
+- Requires entering an explicit audit reason that is permanently recorded in the ledger.
+- Executes atomically inside a PostgreSQL transaction, recording SHA-256 hash-chained entries in `audit_ledger`.
+
+![Audited Purge Modal](images/48-admin-link-auditor-purge-modal.png)

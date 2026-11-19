@@ -61,6 +61,25 @@ Global keyboard shortcuts (`Ctrl+K` / `Cmd+K`) provide instant fuzzy navigation 
 
 ![Global Command Palette Navigation](images/23-command-palette.png)
 
+### Multi-View Projections: Table Inline Editing and Timeline Dependencies
+Engineers can switch instantly between Kanban Board, 3-pane List, Table with capability-gated inline cell editing, Calendar, and Timeline with SVG Bezier BLOCKS dependency arrows.
+
+![Table View Inline Editing](images/37-table-inline-editing.png)
+
+### Fullscreen Issue Studio and Access Visibility Inspector
+Expanding any ticket unlocks the Fullscreen Issue Studio, featuring a Rich Markdown authoring toolbar, Sparkle 320ms Fill-in-the-Middle (FIM) ghost-text completion, the `🛡️` Effective Access Inspector, and a 4-tab activity stream.
+
+![Fullscreen Issue View with Rich Markdown Toolbar and Access Inspector](images/39-fullscreen-issue-view.png)
+
+### Advanced Governance and Administrative Studios
+Platform administrators manage enterprise governance through dedicated studios:
+- **AI Providers & Token Caps Studio (`/admin/ai`):** Write-only key custody, monthly token budgets, and air-gap policies (`images/43-admin-ai-studio-providers.png`).
+- **Invalid Object Link Auditor (`/admin/link-auditor`):** Continuous graph integrity verification, inspect drawer, and two-stage audited purge (`images/46-admin-link-auditor.png`).
+- **Workflow Transition Studio & Dry-Run Drawer (`/projects/:key/settings/workflows`):** Zero-persistence dry-run simulation with step timings and copyable CLI commands (`images/50-workflow-studio-dry-run-drawer.png`).
+- **Plane Migration Import Studio (`/admin/imports`):** Single-click bundle ingestion, dry-run diff preview, and transactional live migration (`images/49-admin-plane-import-studio.png`).
+
+![Admin Invalid Object Link Auditor Studio](images/46-admin-link-auditor.png)
+
 ---
 
 ## Architectural Distinctions: 👍kanban vs Traditional Tools

@@ -36,10 +36,44 @@ Project Administrators configure transition pipelines through the visual studio 
 
 ### The Non-Persistent Dry-Run Drawer
 Testing workflow logic against live tickets risks corrupting sprint metrics. The Workflow Studio provides a **Zero-Persistence Dry-Run Drawer**:
-- Select an existing ticket fixture or enter test values.
-- Execute the transition pipeline in a simulated sandbox.
-- Inspect execution duration, step timings, and validator pass/fail decisions.
-- Export copyable CLI validation snippets (`kanban-agent validate-transition`) for local terminal debugging.
+- Select an existing ticket fixture or pick a live issue.
+- Execute the transition pipeline in a simulated sandbox without mutating the database.
+- Inspect per-step execution timings (e.g. `1.2ms` Wasm validator, `3.4ms` security invariant validator, `2.1ms` auto-label mutator).
+- Preview proposed property mutations (such as automatically applied labels).
+- Copy the exact CLI validation command (`kanban-agent validate-transition`) for local offline debugging.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Workflow Architect
+    participant Studio as Workflow Studio
+    participant Drawer as Dry-Run Drawer
+    participant Engine as Interceptor Engine (Sandbox)
+
+    Admin->>Studio: Select "In Review -> Done" rule
+    Admin->>Studio: Click "Dry-Run Against Sample Ticket"
+    Studio->>Drawer: Open Dry-Run Drawer with sample payload
+    Admin->>Drawer: Click "Run Dry-Run"
+    Drawer->>Engine: Dispatch pipeline in dry_run=True mode
+    Engine->>Engine: Run Hook 1: qa-proof-validator (1.2ms, Allowed)
+    Engine->>Engine: Run Hook 2: security-invariant-validator (3.4ms, Allowed)
+    Engine->>Engine: Run Hook 3: auto-label-mutator (2.1ms, Applied labels)
+    Engine-->>Drawer: Return execution report & copyable CLI snippet
+    Drawer-->>Admin: Display green "Transition Allowed: Changes would commit"
+```
+
+![Workflow Studio Dry-Run Drawer Simulation](images/50-workflow-studio-dry-run-drawer.png)
+
+---
+
+## Read-Only Bare Git Repository Bindings
+
+Autonomous agents evaluating transition gates often require access to source code, diff trees, and commit histories. To satisfy this requirement securely without risking repository corruption:
+- Administrators can bind local bare Git mirrors directly to a project through the **Git Repository Bindings** dialog.
+- The volume mount is strictly enforced as read-only (`:ro bare mirror`).
+- Agents can run `git diff`, `git log`, and code analysis against the mirror, but all write attempts fail at the OS kernel boundary.
+
+![Git Repository Bindings Modal](images/51-workflow-bind-git-repo-modal.png)
 
 ---
 

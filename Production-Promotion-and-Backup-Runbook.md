@@ -111,6 +111,29 @@ kanban-ctl backup create \
 
 ---
 
+## Visual Backup and Disaster Recovery Studio (`/admin/standalone`)
+
+In addition to CLI automation, administrators managing standalone and hybrid deployments can trigger backups, configure schedules, and execute disaster recovery through the visual studio at `/admin/standalone`.
+
+```mermaid
+flowchart TD
+    subgraph StandaloneStudio["System Storage, Backups & Deployment Studio"]
+        Tab1["Storage & Capabilities Health<br/>Disk usage, DB size, WAL status"]
+        Tab2["Backup, Auto-Backup & Restore<br/>Manual Encrypted (.kbbak), Schedules, 2-Stage Restore"]
+        Tab3["Docker Compose Export<br/>Hardened multi-container production bundle"]
+    end
+```
+
+![Visual Backup and Disaster Recovery Studio](images/57-standalone-backup-restore-modal.png)
+
+### Studio Features:
+1. **Manual Encrypted Backup (`.kbbak`):** Enter a client-side passphrase (minimum 16 characters) to generate and download an AES-256-GCM encrypted snapshot directly to the operator's machine. The passphrase is never stored on the server.
+2. **Automated Scheduled Backups:** Enable periodic automated backups with customizable backup intervals (e.g. every 24 hours) and snapshot retention windows (e.g. keep latest 7 snapshots).
+3. **Existing Server Snapshots List:** Browse, inspect file sizes, creation timestamps, and download historical server snapshots with a single click.
+4. **Two-Stage Database Restore:** Restoring a database snapshot requires two-stage verification: Step 1 verifies cryptographic archive integrity without touching the database; Step 2 requires explicit typed confirmation before applying the restore.
+
+---
+
 ## Disaster Recovery and Restoration
 
 Restoring a cluster from an encrypted backup archive is completely automated.

@@ -84,6 +84,34 @@ flowchart LR
 
 ---
 
+## Plane Migration Import Studio (`/admin/imports`)
+
+To streamline cutover from Plane workspaces to 👍kanban without custom extraction scripts, 👍kanban includes a native **Plane Migration Import Studio** accessible at `/admin/imports` (and `/settings/mcp` -> Plane Migration Studio tab).
+
+```mermaid
+flowchart TD
+    subgraph PlaneImportPipeline["Plane Migration Studio Pipeline"]
+        Upload["Step 1: Upload Plane Export Bundle<br/>(File upload or paste raw JSON)"] --> Parse["JSON Schema Validation<br/>Verify projects, states, issues, cycles, modules, comments, members"]
+        Parse --> Metrics["Step 2: Entity Detection & Metrics Cards<br/>Live counts across all 7 entity types"]
+        Metrics --> DryRun["Step 3: Stage 1 Dry-Run Simulation<br/>Idempotency checks, state mapping preview, conflict detection"]
+        DryRun --> Live["Step 4: Execute Live Migration<br/>Atomic PostgreSQL transaction (kanban_migrator)"]
+        Live --> Verify["Step 5: Post-Import Integrity Audit<br/>Run Invalid Object Link Auditor on imported graph"]
+    end
+```
+
+![Plane Migration Import Studio Step 1](images/49-admin-plane-import-studio.png)
+
+![Plane Migration Studio Dry-Run Simulation](images/62-plane-migration-dry-run.png)
+
+### Key Plane Migration Capabilities:
+1. **Direct JSON Ingestion:** Accepts standard Plane export bundles via direct drag-and-drop file upload or pasting raw JSON.
+2. **Real-Time Entity Metric Cards:** Displays instant counts for detected Projects, States, Issues, Cycles, Modules, Issue Comments, and Members.
+3. **Stage 1 Dry-Run Simulation:** Simulates the complete import without writing to the database. Displays state mapping translations, identifies potential duplicate keys, and computes idempotency diffs.
+4. **Atomic Transactional Import:** Live migrations execute within an atomic transaction. If any entity fails validation or violates an object graph invariant, the entire migration rolls back cleanly, leaving existing data untouched.
+5. **Universal Link Synthesis:** Automatically establishes typed `PARENT_OF`, `BLOCKS`, and `ATTACHED_TO` object links corresponding to source Plane relationships.
+
+---
+
 ## Emergency Rollback Procedure
 
 If a critical business blocker occurs during the cutover window:

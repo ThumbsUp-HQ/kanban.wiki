@@ -27,6 +27,34 @@ Administrators manage custom fields through the visual studio at `/projects/KAN/
 - **Field Types:** String, Integer, Float, Boolean, Date, Multi-Select, and Dynamic Computed Script.
 - **Execution Engine Selection:** Choose between lightweight WebAssembly (Wasmtime) or isolated containerized scripts (nsjail).
 - **Execution Badging (`🧪`):** Computed fields render a subtle test tube (`🧪`) glyph on the ticket properties rail, showing real-time computation status and latency.
+- **Pre-Commit Test Execution:** Test custom script logic against sample payloads in real time before committing field definitions to the database.
+
+---
+
+## Test-Execute Sandbox Modal
+
+Before saving or deploying a custom scripted field to production tickets, administrators can validate script logic in an interactive test execution modal:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Project Admin (AAL2)
+    participant Studio as Custom Fields Studio
+    participant Modal as Test-Execute Modal
+    participant Sandbox as Wasm / nsjail Sandbox
+
+    Admin->>Studio: Author script source (e.g. CVSS calculation)
+    Admin->>Studio: Click "Test-Execute"
+    Studio->>Modal: Open Test-Execute Modal with sample ticket JSON
+    Admin->>Modal: Click "Run Test"
+    Modal->>Sandbox: Execute script against sample properties
+    Sandbox-->>Modal: Return evaluated output, execution time (<2ms), stdout logs
+    Modal-->>Admin: Render live severity pill preview (e.g. "8.8 High")
+```
+
+![Custom Fields Pre-Commit Test Execution Modal](images/53-custom-fields-test-execute.png)
+
+The Test-Execute modal displays execution duration, memory consumption, output formatting, and sandboxed stdout logs. This guarantees that syntax errors, infinite loops, or unexpected outputs are caught before fields impact active workflows.
 
 ---
 
@@ -91,3 +119,11 @@ sequenceDiagram
    - The UI displays an unmissable administrative warning banner detailing the blast radius.
    - The escalation must be signed with cryptographic approval by an administrator possessing authority over that target tier.
    - Scripts can never escalate to Server Admin privileges without explicit multi-factor confirmation.
+
+![Custom Fields Dual Control Escalation Studio](images/52-custom-fields-dual-control.png)
+
+### Dual-Control Principle:
+To satisfy enterprise SOC 2 and ISO 27001 separation of duties, escalating a custom scripted field to workspace-wide or server-wide scope requires dual-control authorization:
+- A project administrator can author and propose the escalation.
+- A distinct, independent administrator holding target tier authority must review the blast radius warning banner and supply fresh Authenticator Assurance Level 2 (AAL2) credentials to activate the escalated token scope.
+- All escalation grants are logged with SHA-256 cryptographic digests in the immutable audit ledger.

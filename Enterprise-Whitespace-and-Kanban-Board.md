@@ -110,8 +110,31 @@ A powerful three-pane split layout:
 
 ### 3. Table View (`?layout=table`)
 Spreadsheet-style tabular editing:
-- In-place editing of titles, states, assignees, and dates.
+- In-place editing of titles, states, assignees, priorities, and dates.
 - Column reordering, visibility toggling, and multi-row selection for bulk updates.
+- Capability-gated cell editors: clicking a state or priority cell opens an active dropdown editor with instant optimistic UI feedback.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Engineer / PM
+    participant Table as Table View Component
+    participant Cache as React Query / Local State
+    participant API as FastAPI Backend
+
+    User->>Table: Click State cell (e.g. "Todo" -> "In Progress")
+    Table->>Cache: Apply optimistic cell mutation (<10ms)
+    Cache-->>Table: Render updated state badge and progress ring
+    Table->>API: PATCH /api/v1/issues/{id} (state: "in_progress")
+    alt State Update Accepted
+        API-->>Cache: 200 OK with updated entity payload
+    else Conflict or Validation Failure
+        API-->>Cache: 422 Unprocessable / 409 Conflict
+        Cache-->>Table: Roll back cell value and show error toast
+    end
+```
+
+![Table View Inline Editing](images/37-table-inline-editing.png)
 
 ### 4. Calendar View (`?layout=calendar`)
 Monthly and weekly scheduling grid:
@@ -120,5 +143,50 @@ Monthly and weekly scheduling grid:
 
 ### 5. Timeline (Gantt) View (`?layout=timeline`)
 Interactive dependency and critical path visualization:
-- Displays `BLOCKS` and `BLOCKED_BY` dependency arrows between work items.
-- Highlights dependency loops, schedule slippage, and milestones.
+- Displays `BLOCKS` and `BLOCKED_BY` dependency arrows between work items using high-performance SVG Bezier curves.
+- Shows dependency loops, schedule slippage, and critical path milestones.
+- Unified "Today" anchor button to snap view to the current date, with Day, Week, and Quarter zoom levels.
+- Toggle switch for "Show BLOCKS arrows" to declutter dense views on demand.
+
+```mermaid
+flowchart LR
+    subgraph TimelineEngine["Timeline Dependency Engine"]
+        IssueA["Issue KAN-221<br/>Start: 2026-11-15 | Due: 2026-11-20"]
+        IssueB["Issue KAN-212<br/>Start: 2026-11-21 | Due: 2026-11-28"]
+        Bezier["SVG Bezier Dependency Curve<br/>typed BLOCKS object_link"]
+        IssueA -->|BLOCKS| Bezier
+        Bezier -->|Target| IssueB
+    end
+```
+
+![Timeline View with BLOCKS Dependency Arrows](images/38-timeline-blocks-arrows.png)
+
+---
+
+## Project Settings Studios and Governance
+
+Project administrators configure project-level metadata, workflow states, and principal access through dedicated settings studios under `/projects/{project_key}/settings/`:
+
+```mermaid
+flowchart TD
+    subgraph ProjectSettings["Project Settings Studios"]
+        General["General Settings (/settings)<br/>Identifier, Lead, Default Modules"]
+        Workflows["Workflow States (/settings/workflows)<br/>States, Sequence, Colors, WIP Limits"]
+        Members["Members & Access (/settings/members)<br/>Principals, Role Assignments, Explicit ACLs"]
+    end
+```
+
+### General Settings and Default Modules
+Configure project display name, identifier key prefix, lead owner, and default module attachments for incoming work items:
+
+![Project General Settings and Default Modules](images/54-project-settings-studio.png)
+
+### Workflow States and WIP Limits
+Customize the state machine columns, sequence ordering, color badges, and column WIP (Work In Progress) thresholds:
+
+![Project Workflow States and WIP Limits](images/55-project-workflow-states-wip.png)
+
+### Project Members and Access ACL Management
+Manage project collaborators across human users, groups, and autonomous agent service principals with granular capability masks:
+
+![Project Members and Access ACL Management](images/56-project-members-access-acl.png)

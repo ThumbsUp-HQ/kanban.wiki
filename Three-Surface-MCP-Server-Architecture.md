@@ -92,6 +92,41 @@ Users and administrators configure MCP integrations through the visual Access St
 
 ### Studio Features
 - **Granular Tool Toggles:** Enable or disable individual MCP tools per key or per surface.
-- **Hierarchical Scopes:** Restrict tokens to `Global`, `Workspace`, or single `Project` scopes.
+- **Hierarchical Scopes and Scope Badges:** Restrict tokens to `Global`, `Workspace`, or single `Project` scopes with distinct visual badges indicating authorization level.
 - **RFC 8628 Device Flow (`/activate`):** Fast terminal onboarding allowing agents to authenticate via browser activation code.
-- **Copyable Configuration Snippets:** One-click copy for Claude Desktop (`claude_desktop_config.json`), Antigravity (`agy`), and Cursor configuration files.
+- **Copyable Configuration Snippets:** Real-time generation of configuration snippets for Claude Desktop (`claude_desktop_config.json`), Google Antigravity (`agy`), Cursor, and OpenAI Codex.
+
+![MCP Access Studio Scope Badges](images/59-mcp-scope-badge.png)
+
+![MCP Mint Key and Client Snippets Modal](images/58-mcp-client-snippets-mint.png)
+
+---
+
+## Admin OAuth 2.1 Governance Studio (`/admin/oauth`)
+
+In addition to static API keys, 👍kanban provides an enterprise OAuth 2.1 authorization server with mandatory PKCE (Proof Key for Code Exchange with `S256` challenge), accessible at `/admin/oauth`.
+
+```mermaid
+flowchart TD
+    subgraph OAuthGovernance["OAuth 2.1 & PKCE Architecture"]
+        ClientApp["Third-Party Client / IDE Agent<br/>(Cursor, Claude Desktop, Antigravity)"]
+        AuthServer["👍kanban OAuth 2.1 Server (/admin/oauth)"]
+        TokenEndpoint["Token Minting Endpoint (/api/v1/oauth/token)"]
+        AdminAudit["Audit & Revocation Stream"]
+
+        ClientApp -->|1. Authorization Code Request + code_challenge (S256)| AuthServer
+        AuthServer -->|2. User Authenticates & Approves Scopes| ClientApp
+        ClientApp -->|3. POST /oauth/token + code_verifier| TokenEndpoint
+        TokenEndpoint -->|4. Cryptographic S256 Verification| TokenEndpoint
+        TokenEndpoint -->>|5. Mint Scoped Bearer JWT + Refresh Token| ClientApp
+        TokenEndpoint -->|6. Append Registration & Issuance Record| AdminAudit
+    end
+```
+
+![Admin OAuth Client Governance Studio](images/42-admin-oauth-governance.png)
+
+### Key OAuth Governance Capabilities:
+1. **Registered OAuth 2.1 Clients:** View, register, and manage client applications with designated redirect URIs and client secrets.
+2. **Mandatory PKCE (`S256`):** Disallows plain code challenges, protecting public clients against authorization code interception attacks.
+3. **Granular Scopes:** Scopes are scoped strictly (`mcp:read`, `mcp:write`, `agent:execute`, `docs:read`, `admin:full`).
+4. **Immediate Client Revocation:** Administrators can revoke compromised OAuth clients or reset client secrets with zero system downtime.

@@ -60,6 +60,44 @@ flowchart TD
 
 ---
 
+## Fullscreen Issue View and Authoring Studio
+
+When deep architectural work or comprehensive specification reading is required, operators can expand any ticket into the **Fullscreen Issue View** (`/projects/KAN/issues/{id}` or via the expand icon on the drawer header).
+
+```mermaid
+flowchart TD
+    subgraph FullscreenView["Fullscreen Issue Studio Structure"]
+        TopNav["Top Navigation Bar<br/>- Breadcrumb: Workspace / Project / Work Items<br/>- Key: KAN-142 | Copy ID | 🛡️ Access Inspector (Project + 2)<br/>- Subscribe Toggle (🔔) | Deep Link (🔗) | More Actions (...)"]
+        
+        subgraph EditorColumn["Primary Specification & Activity Area"]
+            Title["Issue Title Header with Inline Edit"]
+            Desc["Rich Markdown Specification Body<br/>- Canonical CommonMark renderer<br/>- Mermaid diagram inline preview<br/>- Sparkle 320ms FIM ghost-text completion"]
+            Toolbar["Rich Markdown Authoring Toolbar<br/>- Bold (B), Italic (I), Code (</>), Link, Image, Table, Mermaid"]
+            CommentEditor["Comment Editor Box with Markdown and Mention Support"]
+            ActivityTabs["4-Tab Activity Stream<br/>- All | Comments (N) | History | 🤖 Gates (N)"]
+        end
+        
+        subgraph SideRail["Right-Hand Metadata & Custom Fields Rail"]
+            StandardFields["Standard Attributes<br/>- State, Priority, Assignees, Reporter<br/>- Start Date, Due Date, Module, Cycle"]
+            CustomRail["Custom Fields Rail (Admin-Defined 🧪)<br/>- CVSS Score (Severity Pill e.g. 8.8 High)<br/>- Target Environment, Build Number<br/>- Dynamic reload buttons per field"]
+        end
+    end
+    
+    TopNav --> EditorColumn
+    EditorColumn --- SideRail
+```
+
+![Fullscreen Issue View with Rich Markdown Toolbar and Access Inspector](images/39-fullscreen-issue-view.png)
+
+### Key Fullscreen Features:
+1. **Rich Markdown Authoring Toolbar:** One-click formatting tools for bold, italics, inline code, links, quotes, tables, and Mermaid architecture diagrams.
+2. **Sparkle 320ms Fill-in-the-Middle (FIM):** Context-aware ghost text completions triggered as you write, dismissible with `Escape` and acceptable with `Tab` or right-click.
+3. **Effective Access Inspector (`🛡️`):** Real-time badge computing combined project and issue-level permissions (`Project + 2`), showing inherited roles and explicit principal grants.
+4. **4-Tab Activity Stream:** Dedicated tabs for `All`, `Comments`, `History`, and `🤖 Gates` for isolated inspection of human discourse versus autonomous agent evaluations.
+5. **Custom Fields Rail:** Identical component and state rendering between peek drawer and fullscreen views, preserving field layout fidelity.
+
+---
+
 ## The Complete 17 Enterprise Ticket Features
 
 👍kanban implements the full suite of 17 enterprise work item features (`8a` through `8q`):
