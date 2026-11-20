@@ -229,11 +229,11 @@ sequenceDiagram
 ### 1. `configure_workspace`
 - **Description:** Read or update workspace-level settings, themes, and default project templates.
 - **Required Parameters:**
-  - `action` (string): `read` or `update`.
+  - `action` (string): `get` or `update`.
 - **Optional Parameters:**
   - `settings` (object): Key-value workspace configuration settings.
   - `lod` (string): Level of detail.
-- **CLI Example:** `kanban-cli-admin configure_workspace --action="read"`
+- **CLI Example:** `kanban-cli-admin configure_workspace --action="get"`
 
 ### 2. `manage_auth_cards`
 - **Description:** Configure, reorder, test, or toggle Multi-Card authentication providers.
@@ -395,6 +395,7 @@ error:
   field: body
   valid_options: [id, type, title, content, parent, color, original_text, replacement_text, if_match, links]
   did_you_mean: [content]
+  hint: Unknown parameter 'body'. Did you mean 'content'?
   fix_hint: Unknown parameter 'body'. Did you mean 'content'?
   cli_example: kanban-cli-docs update --id="docs/arch" --type=DOC --content="new content"
 ```
@@ -409,6 +410,7 @@ error:
   field: querry
   valid_options: [id, query, type, project, lod, include_tree, limit, cursor]
   did_you_mean: [query, cursor]
+  hint: Unknown parameter 'querry'. Did you mean 'query'?
   fix_hint: Unknown parameter 'querry'. Did you mean 'query'?
   cli_example: kanban-cli-docs search --query="architecture"
 ```
@@ -421,7 +423,8 @@ error:
   code: VALIDATION_FAILED
   message: Missing required parameter 'title' for tool 'create'
   field: title
-  fix_hint: Missing required parameter: 'title'. Provide a value to proceed.
+  hint: 'Missing required parameter: ''title''. Provide a value to proceed.'
+  fix_hint: 'Missing required parameter: ''title''. Provide a value to proceed.'
   cli_example: kanban-cli-docs create --type=DOC --content="# Architecture" --title="<title>"
 ```
 
@@ -435,7 +438,8 @@ error:
   field: type
   valid_options: [DOC, STICKY, doc, sticky]
   did_you_mean: [doc]
-  fix_hint: Invalid value 'dco' for parameter 'type'. Did you mean 'doc'? Valid options: ['DOC', 'STICKY', 'doc', 'sticky']
+  hint: 'Invalid value ''dco'' for parameter ''type''. Did you mean ''doc''? Valid options: [''DOC'', ''STICKY'', ''doc'', ''sticky'']'
+  fix_hint: 'Invalid value ''dco'' for parameter ''type''. Did you mean ''doc''? Valid options: [''DOC'', ''STICKY'', ''doc'', ''sticky'']'
   cli_example: kanban-cli-docs create --type="doc" --title="System Architecture" --content="text"
 ```
 
@@ -463,6 +467,7 @@ error:
   message: concurrency conflict: ticket description was modified concurrently
   field: if_match
   current_etag: 9f83726abcde4582...
+  hint: 'Ticket description was modified concurrently. Retry with fresh ETag: 9f83726abcde4582...'
   fix_hint: Ticket description was modified concurrently. Retry with fresh ETag: 9f83726abcde4582...
   cli_example: kanban-cli-agent update_ticket --identifier="KAN-19" --if-match="9f83726abcde4582..."
 ```
@@ -476,6 +481,7 @@ error:
   message: Sticky 'stk_01abc' has already been promoted to document 'DOC-KAN-42'
   field: id
   target_doc_key: DOC-KAN-42
+  hint: Sticky 'stk_01abc' has already been promoted to Doc 'DOC-KAN-42'. Use update on that Doc instead.
   fix_hint: Sticky 'stk_01abc' has already been promoted to Doc 'DOC-KAN-42'. Use update on that Doc instead.
   cli_example: kanban-cli-docs update --id="DOC-KAN-42"
 ```
@@ -489,8 +495,10 @@ error:
   message: Target text not found in document
   field: original_text
   closest_match:
-    - line: 3
-      text: "Section 1: Context"
+    - line_start: 3
+      line_end: 3
+      similarity: 0.973
+      snippet: 'Section 1: Context'
   hint: Verify exact whitespace and indentation, or inspect closest_match suggestions.
   fix_hint: Target text not found in document. Inspect closest_match suggestions for exact whitespace/indentation.
   cli_example: kanban-cli-docs update --id="<id>" --original-text="<snippet from closest_match>" --replacement-text="<new>"
@@ -504,6 +512,7 @@ error:
   code: PATCH_TARGET_AMBIGUOUS
   message: Target text appears 2 times in document
   field: original_text
+  hint: Target text appears 2 times at lines 1, 3. Include unique surrounding lines in original_text to disambiguate.
   fix_hint: Target text appears 2 times at lines 1, 3. Include unique surrounding lines in original_text to disambiguate.
   cli_example: kanban-cli-docs update --id="<id>" --original-text="<unique context>" --replacement-text="<new>"
 ```
