@@ -4,12 +4,9 @@ Authoritative technical reference specification for all configuration attributes
 
 ---
 
-## 1. Workspace Studio (`#workspace-studio`)
-
+## 1. Workspace Studio
 The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspaces`) manages top-level tenancy, membership defaults, data lifecycle policies, and security guardrails.
 
-<a id="workspace-configuration"></a>
-<a id="workspace-studio"></a>
 
 ### Workspace Studio Configuration Table
 
@@ -26,12 +23,9 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspaces`) manages
 
 ---
 
-## 2. Project Studio (`#project-studio`)
-
+## 2. Project Studio
 The Project Studio (`/projects/:proj/settings`) configures project-level attributes, work item defaults, view presets, and planning dimensions.
 
-<a id="project-configuration"></a>
-<a id="project-studio"></a>
 
 ### Project Studio Configuration Table
 
@@ -49,12 +43,9 @@ The Project Studio (`/projects/:proj/settings`) configures project-level attribu
 
 ---
 
-## 3. Workflow Transition Studio (`#workflow-studio`)
-
+## 3. Workflow Transition Studio
 The Workflow Transition Studio (`/projects/:proj/settings/workflows`) defines state groups, transition helper hooks, synchronous validators, and asynchronous AI agent gates.
 
-<a id="workflow-configuration"></a>
-<a id="workflow-studio"></a>
 
 ### Workflow Transition Studio Configuration Table
 
@@ -70,12 +61,9 @@ The Workflow Transition Studio (`/projects/:proj/settings/workflows`) defines st
 
 ---
 
-## 4. Custom Fields Studio (`#custom-fields-studio`)
-
+## 4. Custom Fields Studio
 The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) defines dynamic metadata, computed story points, and sandboxed formulas.
 
-<a id="custom-fields-configuration"></a>
-<a id="custom-fields-studio"></a>
 
 ### Custom Fields Studio Configuration Table
 
@@ -94,12 +82,9 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) defines dyna
 
 ---
 
-## 5. Authentication Studio (`#auth-studio`)
-
+## 5. Authentication Studio
 The Multi-Card Authentication Studio (`/admin/auth`) configures enterprise identity providers, WebAuthn Passkeys, LDAP trees, and break-glass recovery.
 
-<a id="authentication-configuration"></a>
-<a id="auth-studio"></a>
 
 ### Authentication Studio Configuration Table
 
@@ -119,12 +104,9 @@ The Multi-Card Authentication Studio (`/admin/auth`) configures enterprise ident
 
 ---
 
-## 6. MCP Access Studio (`#mcp-studio`)
-
+## 6. MCP Access Studio
 The MCP Access Studio (`/settings/mcp` or `/admin/mcp`) manages Model Context Protocol API tokens, Level of Detail (LOD) defaults, and rate limits.
 
-<a id="mcp-configuration"></a>
-<a id="mcp-studio"></a>
 
 ### MCP Access Studio Configuration Table
 
@@ -140,12 +122,9 @@ The MCP Access Studio (`/settings/mcp` or `/admin/mcp`) manages Model Context Pr
 
 ---
 
-## 7. OAuth 2.1 Governance Studio (`#oauth-studio`)
-
+## 7. OAuth 2.1 Governance Studio
 The OAuth 2.1 Governance Studio (`/admin/oauth`) registers client applications, enforces PKCE code challenges, and configures token lifetimes.
 
-<a id="oauth-configuration"></a>
-<a id="oauth-studio"></a>
 
 ### OAuth 2.1 Governance Studio Configuration Table
 
@@ -161,12 +140,9 @@ The OAuth 2.1 Governance Studio (`/admin/oauth`) registers client applications, 
 
 ---
 
-## 8. AI Providers Studio (`#ai-studio`)
-
+## 8. AI Providers Studio
 The AI Providers Studio (`/admin/ai`) registers model providers, configures write-only API keys, and sets monthly token consumption caps.
 
-<a id="ai-configuration"></a>
-<a id="ai-studio"></a>
 
 ### AI Providers Studio Configuration Table
 
@@ -182,12 +158,9 @@ The AI Providers Studio (`/admin/ai`) registers model providers, configures writ
 
 ---
 
-## 9. Agent Definitions Studio (`#agents-studio`)
-
+## 9. Agent Definitions Studio
 The Agent Definitions Studio (`/admin/agents`) authors system personas, binds autonomous agents to service accounts, and configures execution harnesses.
 
-<a id="agents-configuration"></a>
-<a id="agents-studio"></a>
 
 ### Agent Definitions Studio Configuration Table
 
@@ -202,12 +175,9 @@ The Agent Definitions Studio (`/admin/agents`) authors system personas, binds au
 
 ---
 
-## 10. Remote Runners Studio (`#runners-studio`)
-
+## 10. Remote Runners Studio
 The Remote Runners Studio (`/admin/runners`) configures distributed build nodes, mints enrollment tokens, and monitors mTLS heartbeats.
 
-<a id="runners-configuration"></a>
-<a id="runners-studio"></a>
 
 ### Remote Runners Studio Configuration Table
 
@@ -222,12 +192,9 @@ The Remote Runners Studio (`/admin/runners`) configures distributed build nodes,
 
 ---
 
-## 11. Standalone & Promotion Studio (`#standalone-studio`)
-
+## 11. Standalone & Promotion Studio
 The Standalone & Promotion Studio (`/admin/standalone`) inspects deployment topologies, triggers promotion to multi-container compose, and exports encrypted backups.
 
-<a id="standalone-configuration"></a>
-<a id="standalone-studio"></a>
 
 ### Standalone & Promotion Studio Configuration Table
 

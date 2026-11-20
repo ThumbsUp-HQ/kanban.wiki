@@ -8,8 +8,7 @@ Licensed under the strictly permissive **Apache-2.0** license, 👍kanban elimin
 
 ---
 
-<a id="system-topology"></a>
-## Core System Architecture
+## System Topology
 
 ```mermaid
 flowchart TD
