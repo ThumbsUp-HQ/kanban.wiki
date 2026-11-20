@@ -6,7 +6,7 @@ This document presents a section-by-section architectural delta and gap analysis
 
 Overall Implementation Status:
 - 15 of 15 specification sections possess active, production-grade implementations in the codebase.
-- The monorepo layout, dual topology (standalone Unix-socket PostgreSQL 16 + hardened 5-network multi-container stack), zero-trust access visibility, multi-card authentication studio, canonical Markdown normalization, breathable whitespace UI, 17-feature ticket drawer, hierarchical docs and stickies, blinking sparkle cursor completion, three-surface intent MCP server, universal object graph DDL with link auditor, custom scripted fields, and ScriptRunner agent workflow interceptors are fully implemented.
+- The monorepo layout, dual topology (standalone Unix-socket PostgreSQL 16 + hardened 5-network multi-container stack), zero-trust access visibility, multi-card authentication studio, canonical Markdown normalization, breathable whitespace UI, 17-feature ticket drawer, hierarchical docs and stickies, blinking sparkle cursor completion, three-surface intent MCP server, universal object graph DDL with link auditor, custom scripted fields, and scripted workflow transition helpers are fully implemented.
 - Key gaps and deviations identified:
   1. Dense Vector Hybrid Search RRF: The schema defines `mode: "hybrid"`, and `database/models/embeddings.py` stores `ObjectEmbedding`, but `kanban/services/search.py` currently executes lexical tsvector and trigram search only, locking `executed_mode="lexical"`.
   2. Native Anthropic API Provider: `agent/providers/` implements `openai_provider.py`, `ollama.py`, and `gemini.py`. Anthropic models are supported via OpenAI-compatible gateways or CLI harnesses (`codex -p`), but a native `AnthropicProvider` class is not present in `agent/providers/`.
@@ -33,7 +33,7 @@ flowchart TD
         V2["Multi-Card Auth Studio (AAL2)"]
         V3["17-Feature Ticket Peek Drawer"]
         V4["Three-Surface Intent MCP (27 Tools)"]
-        V5["ScriptRunner Workflow Interceptors"]
+        V5["Scripted Workflows & Transition Helpers"]
     end
 
     subgraph Backlog["Tracked Optimization Gaps"]
@@ -83,7 +83,7 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 | **Section 11** | Three-Surface Intent-Driven MCP Server | `mcp/surfaces/agent/`, `docs/`, `admin/` | **COMPLETE (100%)** | **VERIFIED** | 27 total tools (9 agent, 6 docs, 12 admin with action-aware scope checks), OpenAPI sync verified. |
 | **Section 12** | Universal Object Graph DDL & Link Auditor | `database/models/spine.py`, `base.py` | **COMPLETE (100%)** | **VERIFIED** | 9 entity kinds, 13 link kinds, 6-class invalid link auditor, audited purger. |
 | **Section 13** | Custom Scripted Fields & Sandbox | `kanban/custom_fields/`, `kanban/sandbox/` | **COMPLETE (100%)** | **VERIFIED** | Admin-only definition gate, Wasmtime (Tier A), nsjail (Tier B sandbox), cryptographic AAL2 escalation. |
-| **Section 14** | ScriptRunner & Transition Interceptors | `database/models/workflow.py`, `kanban/issues/` | **COMPLETE (100%)** | **VERIFIED** | Sync validators, sync mutators, async agent gates with pending_agent_gate hold, E2E rework loop. |
+| **Section 14** | Scripted Workflows & Transition Helpers | `database/models/workflow.py`, `kanban/issues/` | **COMPLETE (100%)** | **VERIFIED** | Sync validators, sync mutators, async agent gates with pending_agent_gate hold, E2E rework loop. |
 | **Section 15** | >=95% Clean-DB Testing & Governance Gates | `agent/testing/`, `agent/cli_commands/` | **COMPLETE (100%)** | **VERIFIED** | Clean-DB SAVEPOINT isolation, 6 kanban-agent validate-* CLI tools, 3 governance gates, >=95% unit coverage. |
 
 ---
@@ -380,11 +380,11 @@ Visual verification of the MCP Access Studio and token LOD tiers (`summary`, `st
 
 ---
 
-### Section 14: ScriptRunner Workflows & Remote/CLI Agent Transition Interceptors
+### Section 14: Scripted Workflows & Remote/CLI Agent Transition Helpers
 
 - **Target Architectural Contract:**
-  - Transition interceptors attached to state moves `(from_state -> to_state)` in `workflow_transition_hooks` table.
-  - 3 Interceptor Kinds:
+  - Transition helpers attached to state moves `(from_state -> to_state)` in `workflow_transition_hooks` table.
+  - 3 Transition Helper Kinds:
     - `sync_validator`: Tier A Wasm, blocks invalid moves with structured reason.
     - `sync_mutator`: Tier A Wasm, updates mutable fields on transition.
     - `agent_interceptor`: Tier B async agent gate (`agy -p`, `codex -p`, `gemini`, `ollama`), sets `status: pending_agent_gate` (`issues.pending_transition_exec_id`), holds card provisionally with `⏳🤖`, snaps back with `🛑🤖` or confirms with `✅🤖`.

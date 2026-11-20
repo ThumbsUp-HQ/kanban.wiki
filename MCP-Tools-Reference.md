@@ -306,7 +306,7 @@ sequenceDiagram
 - **CLI Example:** `kanban-cli-admin manage_custom_fields_and_scripts --action="list" --project=KAN`
 
 ### 8. `manage_workflow_interceptors`
-- **Description:** Configure pre-transition interceptor hooks (validators, mutators, async agent gates).
+- **Description:** Configure pre-transition helper hooks (validators, mutators, async agent gates).
 - **Required Parameters:**
   - `action` (string): `list`, `create_hook`, `update_hook`, `reorder_pipeline`, `dry_run`.
 - **Optional Parameters:**

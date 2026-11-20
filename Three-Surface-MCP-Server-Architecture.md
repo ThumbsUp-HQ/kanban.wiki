@@ -46,7 +46,7 @@ Dedicated to technical documentation, architecture research, and specification a
 
 ### 3. `/mcp/admin` (12 Governance and Lifecycle Tools)
 Dedicated to platform administrators and privileged automation operators.
-- **Capabilities:** Project provisioning, member and group access binding, workflow interceptor configuration, AI runner setup, and system health checks.
+- **Capabilities:** Project provisioning, member and group access binding, workflow transition helper configuration, AI runner setup, and system health checks.
 - **AAL2 Protection:** Every invocation requires Authenticator Assurance Level 2 credentials.
 - **Two-Stage Destructive Safety:** Dangerous operations (`destructive_lifecycle`) require a two-stage process: first requesting a blast-radius preview and receiving a short-lived cryptographic confirmation token, then explicitly confirming execution with that token.
 

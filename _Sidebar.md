@@ -19,7 +19,7 @@
   - [10. Three-Surface MCP Server](Three-Surface-MCP-Server-Architecture)
   - [11. Universal Object Graph](Universal-Object-Graph-and-Link-Auditor)
   - [12. Scripted Fields and Sandbox](Admin-Custom-Scripted-Fields-and-Sandbox)
-  - [13. ScriptRunner Interceptors](ScriptRunner-Workflows-and-Transition-Interceptors)
+  - [13. Scripted Workflows & Helpers](Scripted-Workflows-and-Transition-Helpers)
   - [14. Clean-DB Testing and Gates](Clean-DB-Testing-and-Governance-Gates)
   - [15. Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook)
   - [16. Migration and Cutover Runbook](Migration-and-Cutover-Runbook)

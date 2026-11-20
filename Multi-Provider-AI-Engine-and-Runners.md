@@ -220,10 +220,10 @@ In test suites, providers are swapped with `FixtureLLMProvider` and `FixtureCLIR
 - Simulates network timeouts, rate limit errors (`429`), and malformed responses to verify system resilience.
 
 ### Local Agent CLI Diagnostics
-Engineers can validate transition interceptors and AI workflows locally via the command line:
+Engineers can validate transition helpers and AI workflows locally via the command line:
 
 ```bash
-# Validate a transition interceptor against a ticket fixture
+# Validate a transition helper against a ticket fixture
 kanban-agent validate-transition \
   --ticket-file test_ticket.json \
   --from-state in_progress \

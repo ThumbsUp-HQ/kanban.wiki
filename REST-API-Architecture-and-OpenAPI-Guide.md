@@ -136,7 +136,7 @@ kanban/api/v1/
 |-- docs.py             # Hierarchical technical documentation, ltree traversal, version diffs
 |-- stickies.py         # Digital sticky notes, color categorization, smart promotion
 |-- custom_fields.py    # Custom scripted field evaluation, Wasmtime/nsjail bindings
-|-- workflows.py        # Transition interceptors, validator pipelines, dry-run testing
+|-- workflows.py        # Transition helpers, validator pipelines, dry-run testing
 |-- search.py           # Hybrid lexical and semantic search endpoints
 |-- admin.py            # Platform governance, auth cards, link auditor, system backup
 `-- mcp_keys.py         # Scoped MCP token generation, tool toggles, device authorization

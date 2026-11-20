@@ -24,7 +24,7 @@ To keep cards concise without sacrificing context, 👍kanban utilizes a standar
 | `🏷️` | Issue Identifier | Human-readable issue key and ticket URL |
 | `🔄` | Creator / Reporter | Author profile and ticket creation timestamp |
 | `⚡` | Priority | Corporate priority tier (Urgent, High, Medium, Low, None) |
-| `⏳` | Pending Transition | Active workflow interceptor or async gate |
+| `⏳` | Pending Transition | Active workflow transition helper or async gate |
 | `🤖` | Autonomous Agent | Agent service principal assignment or execution |
 | `🔒` | Parent Hierarchy | Parent issue or epic relationship |
 | `🔗` | Linked Object | Bidirectional dependency or related entity |
