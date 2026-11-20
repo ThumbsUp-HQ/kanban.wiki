@@ -100,7 +100,7 @@ Map issue priority and due date urgency to a standardized security vulnerability
 - **Target Scope:** `PROJECT`
 - **Formula Expression:**
   ```python
-  'CRITICAL' if (days_until_due is not None and days_until_due < 0) else 'HIGH' if priority == 'URGENT' else 'MEDIUM' if priority == 'HIGH' else 'LOW'
+  {"level": "critical", "score": 9.5, "label": "Critical"} if priority == "URGENT" else ({"level": "high", "score": 8.0, "label": "High"} if priority == "HIGH" else ({"level": "medium", "score": 5.0, "label": "Medium"} if priority == "MEDIUM" else {"level": "low", "score": 2.0, "label": "Low"}))
   ```
 - **Output Format:** `severity_pill`
 - **Format Metadata JSON:**
@@ -118,6 +118,23 @@ Roll up total project issues and blockers using WebAssembly or Multi-Container n
 - **Slug:** `total-project-issues`
 - **Flavor / Tier:** WebAssembly (`wasm`) or Isolated Sandbox (`nsjail` in Multi-Container Compose)
 - **Target Scope:** `PROJECT` (or `WORKSPACE` with AAL2 dual control)
+- **Execution Script / Module:**
+  ```python
+  # Tier B nsjail container Python script (isolated Linux namespaces)
+  import json
+  import sys
+
+  def main():
+      try:
+          data = json.loads(sys.stdin.read())
+          issue = data.get("issue", {})
+          print(json.dumps(1))
+      except Exception as e:
+          print(json.dumps({"error": str(e)}))
+
+  if __name__ == "__main__":
+      main()
+  ```
 - **Output Format:** `number`
 - **Format Metadata JSON:**
   ```json
@@ -168,7 +185,7 @@ Visual status badge with color token and strict label allowlist. Supported color
 ```
 
 ### 4. `severity_pill`
-Standardized vulnerability and risk assessment pill. Accepts severity levels (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `NONE`) or numeric CVSS scores from 0.0 to 10.0.
+Standardized vulnerability and risk assessment pill. Accepts a dictionary with a required `"level"` (`"low"`, `"medium"`, `"high"`, `"critical"`), and optional numeric `"score"` (finite float between `0.0` and `10.0`) and optional `"label"` (string of at most 32 characters without HTML markup).
 ```json
 {
   "format": "severity_pill"
