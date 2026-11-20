@@ -285,13 +285,13 @@ sequenceDiagram
 ### 6. `manage_cycles_and_modules`
 - **Description:** Manage sprint cycles, functional modules, and custom view configurations.
 - **Required Parameters:**
-  - `action` (string): `list`, `create_cycle`, `update_cycle`, `create_module`, `update_module`, `save_view`.
+  - `action` (string): `list_cycles`, `create_cycle`, `update_cycle`, `start_cycle`, `complete_cycle`, `rollover`, `list_modules`, `create_module`, `update_module`, `list_views`, `create_view`, `update_view`, `bind_project_repo`, `list_repo_bindings`, `refresh_repo_binding`, `unbind_project_repo`, `help`.
 - **Optional Parameters:**
   - `project` (string): Target project key.
   - `cycle` / `module` / `view` (strings): Entity UUIDs.
   - `name` (string): Display name.
   - `start_date` / `end_date` (strings): Schedule range.
-- **CLI Example:** `kanban-cli-admin manage_cycles_and_modules --action="list" --project=KAN`
+- **CLI Example:** `kanban-cli-admin manage_cycles_and_modules --action="list_cycles" --project=KAN`
 
 ### 7. `manage_custom_fields_and_scripts`
 - **Description:** Define custom scripted fields and sandbox execution settings.
@@ -465,11 +465,10 @@ Caller attempts an update with an obsolete ETag version:
 error:
   code: CONFLICT_ETAG
   message: concurrency conflict: ticket description was modified concurrently
-  field: if_match
-  current_etag: 9f83726abcde4582...
-  hint: 'Ticket description was modified concurrently. Retry with fresh ETag: 9f83726abcde4582...'
+  hint: 'current etag: 9f83726abcde4582...'
   fix_hint: Ticket description was modified concurrently. Retry with fresh ETag: 9f83726abcde4582...
   cli_example: kanban-cli-agent update_ticket --identifier="KAN-19" --if-match="9f83726abcde4582..."
+  current_etag: 9f83726abcde4582...
 ```
 
 #### 7. Sticky Already Promoted to Document
@@ -510,9 +509,11 @@ Caller provides non-unique target text that appears in multiple sections:
 ```yaml
 error:
   code: PATCH_TARGET_AMBIGUOUS
-  message: Target text appears 2 times in document
+  message: Target text appears 2 times in document; provide more surrounding context
   field: original_text
-  hint: Target text appears 2 times at lines 1, 3. Include unique surrounding lines in original_text to disambiguate.
-  fix_hint: Target text appears 2 times at lines 1, 3. Include unique surrounding lines in original_text to disambiguate.
+  hint: Include unique surrounding lines to disambiguate the target region.
+  fix_hint: Target text appears 2 times at lines [1, 3]. Include unique surrounding lines in original_text to disambiguate.
   cli_example: kanban-cli-docs update --id="<id>" --original-text="<unique context>" --replacement-text="<new>"
+  line_hints: [1, 3]
+  count: 2
 ```
