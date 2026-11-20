@@ -28,5 +28,6 @@
 
 - **Reference Guides**
   - [Feature Comparison Matrix (35 Features)](Feature-Comparison)
+  - [Guide: How to Use Custom Fields](Guide-Custom-Fields)
   - [MCP Tools Reference (24 Tools)](MCP-Tools-Reference)
   - [REST API and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide)
