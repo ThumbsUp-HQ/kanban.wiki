@@ -1,4 +1,4 @@
-# Multi-Provider AI Engine, Execution Harnesses, and Runners
+# [Guide] Multi-Provider AI Engine, Execution Harnesses, and Runners
 
 ## Overview
 
@@ -56,6 +56,7 @@ class LLMProvider(ABC):
         """Generate vector embeddings for semantic search."""
 ```
 
+<a id="supported-runtimes"></a>
 ### Supported Providers Matrix
 
 | Provider Key | Primary Use Cases | Streaming Support | Function / Tool Calling | Network Boundary |
@@ -68,6 +69,7 @@ class LLMProvider(ABC):
 
 ---
 
+<a id="execution-harnesses"></a>
 ## Zero-Shell CLI Pipe Harnesses (`agy -p` / `codex -p`)
 
 ```mermaid
@@ -230,3 +232,6 @@ kanban-agent validate-transition \
   --to-state done \
   --dry-run
 ```
+
+<a id="remote-runners"></a>
+<a id="repository-access"></a>

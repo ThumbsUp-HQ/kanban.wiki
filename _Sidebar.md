@@ -2,33 +2,39 @@
 
 - **Overview**
   - [Home](Home)
-  - [Feature Comparison Matrix](Feature-Comparison)
-  - [Architecture Delta and Gap Analysis](Architecture-Delta-and-Missing-Features)
-  - [User Tasks and QA Matrix](User-Tasks-and-QA-Matrix)
 
-- **System Architecture**
-  - [1. System Topology and Containers](System-Topology-and-Multi-Container-Architecture)
-  - [2. Zero-Trust Security and Access](Zero-Trust-Security-and-Access-Visibility)
-  - [3. Multi-Card Authentication](Multi-Card-Authentication-Studio)
-  - [4. Canonical Markdown Pipeline](Canonical-Markdown-and-Safe-Media-Pipeline)
-  - [5. Whitespace and Kanban Board](Enterprise-Whitespace-and-Kanban-Board)
-  - [6. Ticket Screen and Features](Ticket-Screen-and-Work-Item-Features)
-  - [7. Hierarchical Docs and Stickies](Hierarchical-Docs-and-Stickies-with-Smart-Promotion)
-  - [8. Sparkle Completion Engine](Blinking-Cursor-Sparkle-Completion-Engine)
-  - [9. Multi-Provider AI Engine](Multi-Provider-AI-Engine-and-Runners)
-  - [10. Three-Surface MCP Server](Three-Surface-MCP-Server-Architecture)
-  - [11. Universal Object Graph](Universal-Object-Graph-and-Link-Auditor)
-  - [12. Scripted Fields and Sandbox](Admin-Custom-Scripted-Fields-and-Sandbox)
-  - [13. Scripted Workflows & Helpers](Scripted-Workflows-and-Transition-Helpers)
-  - [14. Clean-DB Testing and Gates](Clean-DB-Testing-and-Governance-Gates)
-  - [15. Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook)
-  - [16. Migration and Cutover Runbook](Migration-and-Cutover-Runbook)
-  - [17. Real-Time WebSockets](Real-Time-Web-and-WebSocket-Architecture)
-  - [18. Custom Scripts and JSON Security](Custom-Scripts-and-JSON-Security-Architecture)
+- **Track 1: Step-by-Step Guides**
+  - [[Guide] Production Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook)
+  - [[Guide] Legacy Tracker Migration and Cutover Runbook](Migration-and-Cutover-Runbook)
+  - [[Guide] How to Use Custom Fields](Guide-Custom-Fields)
+  - [[Guide] Scripted Workflows and Transition Helpers](Scripted-Workflows-and-Transition-Helpers)
+  - [[Guide] Multi-Card Authentication Studio and Identity Architecture](Multi-Card-Authentication-Studio)
+  - [[Guide] Multi-Provider AI Engine, Execution Harnesses, and Runners](Multi-Provider-AI-Engine-and-Runners)
+  - [[Guide] Three-Surface Model Context Protocol (MCP) Server Architecture](Three-Surface-MCP-Server-Architecture)
 
-- **Reference Guides**
-  - [Role and Permission Matrix](Role-and-Permission-Matrix)
-  - [Feature Comparison Matrix (35 Features)](Feature-Comparison)
-  - [Guide: How to Use Custom Fields](Guide-Custom-Fields)
-  - [MCP Tools Reference (24 Tools)](MCP-Tools-Reference)
-  - [REST API and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide)
+- **Track 2: Feature & Field Reference**
+  - [[Informational] Studio Configuration Reference](Studio-Configuration-Reference)
+  - [[Informational] Enterprise Whitespace, Semantic Emojis, and Kanban Board](Enterprise-Whitespace-and-Kanban-Board)
+  - [[Informational] Ticket Screen, Peek Drawer, and Work Item Architecture](Ticket-Screen-and-Work-Item-Features)
+  - [[Informational] Hierarchical Docs, Project Stickies, and Smart Promotion](Hierarchical-Docs-and-Stickies-with-Smart-Promotion)
+  - [[Informational] Blinking Cursor Sparkle Completion Engine](Blinking-Cursor-Sparkle-Completion-Engine)
+  - [[Informational] Model Context Protocol (MCP) Tools Reference Manual](MCP-Tools-Reference)
+  - [[Informational] REST API Architecture and OpenAPI Integration Guide](REST-API-Architecture-and-OpenAPI-Guide)
+
+- **Track 3: Security & Adoption Overview**
+  - [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix)
+  - [[Informational] Zero-Trust Security Architecture and Explicit Access Visibility](Zero-Trust-Security-and-Access-Visibility)
+  - [[Informational] Feature Comparison Matrix (35 Features)](Feature-Comparison)
+
+- **Track 4: Engineering & Security Architecture**
+  - [[Architectural] System Topology and Multi-Container Architecture](System-Topology-and-Multi-Container-Architecture)
+  - [[Architectural] Universal Object Graph and Invalid Link Auditor](Universal-Object-Graph-and-Link-Auditor)
+  - [[Architectural] Real-Time Web and WebSocket Architecture](Real-Time-Web-and-WebSocket-Architecture)
+  - [[Architectural] Canonical Markdown and Safe Media Pipeline](Canonical-Markdown-and-Safe-Media-Pipeline)
+  - [[Architectural] Clean-DB Testing and Governance Gates](Clean-DB-Testing-and-Governance-Gates)
+  - [[Architectural] Admin Custom Scripted Fields and Sandboxed Execution](Admin-Custom-Scripted-Fields-and-Sandbox)
+  - [[Architectural] Custom Scripts and JSON Security Architecture](Custom-Scripts-and-JSON-Security-Architecture)
+  - <details><summary>Engineering Appendix</summary>
+    - [[Architectural] 👍kanban: Architecture Specification Delta & Gap Analysis](Architecture-Delta-and-Missing-Features)
+    - [[Architectural] 👍kanban User Task & Architecture QA Verification Matrix](User-Tasks-and-QA-Matrix)
+    </details>

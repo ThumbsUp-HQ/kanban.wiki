@@ -1,4 +1,4 @@
-# Zero-Trust Security Architecture and Explicit Access Visibility
+# [Informational] Zero-Trust Security Architecture and Explicit Access Visibility
 
 ## Overview
 

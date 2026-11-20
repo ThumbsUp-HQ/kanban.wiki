@@ -1,4 +1,4 @@
-# Universal Object Graph and Invalid Link Auditor
+# [Architectural] Universal Object Graph and Invalid Link Auditor
 
 ## Overview
 

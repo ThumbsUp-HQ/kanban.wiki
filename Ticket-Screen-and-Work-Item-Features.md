@@ -1,4 +1,4 @@
-# Ticket Screen, Peek Drawer, and Work Item Architecture
+# [Informational] Ticket Screen, Peek Drawer, and Work Item Architecture
 
 ## Overview
 
@@ -131,6 +131,7 @@ The activity feed separates human conversation from automated audit logs and AI 
 
 ![Activity Stream and Audit History](images/28-activity-stream-audit.png)
 
+<a id="modules"></a>
 ### Sprints, Cycles, and Functional Modules
 Work items bind directly to sprint cycles and functional modules with real-time velocity roll-ups:
 
@@ -142,3 +143,7 @@ Work items bind directly to sprint cycles and functional modules with real-time 
 Two-stage deletion safety calculates the ripple impact across child issues, dependencies, and doc links:
 
 ![Delete Blast Radius Warning Modal](images/20-delete-blast-radius.png)
+
+<a id="auto-archive"></a>
+### Auto-Archive Policy
+Work items completed past the retention threshold are automatically moved to archive storage.

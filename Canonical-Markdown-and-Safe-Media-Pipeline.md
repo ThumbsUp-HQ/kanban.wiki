@@ -1,4 +1,4 @@
-# Canonical Markdown and Safe Media Pipeline
+# [Architectural] Canonical Markdown and Safe Media Pipeline
 
 ## Overview
 

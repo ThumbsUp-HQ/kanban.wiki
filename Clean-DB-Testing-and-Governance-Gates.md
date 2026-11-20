@@ -1,4 +1,4 @@
-# Clean-DB Testing and Governance Gates
+# [Architectural] Clean-DB Testing and Governance Gates
 
 ## Overview
 

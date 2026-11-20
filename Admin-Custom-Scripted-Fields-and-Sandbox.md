@@ -1,4 +1,4 @@
-# Admin Custom Scripted Fields and Sandboxed Execution
+# [Architectural] Admin Custom Scripted Fields and Sandboxed Execution
 
 ## Overview
 

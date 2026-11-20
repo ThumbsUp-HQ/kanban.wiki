@@ -1,4 +1,4 @@
-# REST API Architecture and OpenAPI Integration Guide
+# [Informational] REST API Architecture and OpenAPI Integration Guide
 
 ## Overview
 

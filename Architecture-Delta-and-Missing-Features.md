@@ -1,4 +1,4 @@
-# 👍kanban: Architecture Specification Delta & Gap Analysis
+# [Architectural] 👍kanban: Architecture Specification Delta & Gap Analysis
 
 ## Executive Summary
 

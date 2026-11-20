@@ -1,4 +1,4 @@
-# Blinking Cursor Sparkle Completion Engine
+# [Informational] Blinking Cursor Sparkle Completion Engine
 
 ## Overview
 

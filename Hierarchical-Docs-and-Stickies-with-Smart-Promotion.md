@@ -1,4 +1,4 @@
-# Hierarchical Docs, Project Stickies, and Smart Promotion
+# [Informational] Hierarchical Docs, Project Stickies, and Smart Promotion
 
 ## Overview
 

@@ -1,4 +1,4 @@
-# Three-Surface Model Context Protocol (MCP) Server Architecture
+# [Guide] Three-Surface Model Context Protocol (MCP) Server Architecture
 
 ## Overview
 
@@ -8,6 +8,7 @@ The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonom
 
 ---
 
+<a id="scope-tiers"></a>
 ## The Three Isolated MCP Surfaces
 
 ```mermaid
@@ -102,6 +103,8 @@ Users and administrators configure MCP integrations through the visual Access St
 
 ---
 
+<a id="oauth-21--pkce"></a>
+<a id="oauth-21-pkce"></a>
 ## Admin OAuth 2.1 Governance Studio (`/admin/oauth`)
 
 In addition to static API keys, 👍kanban provides an enterprise OAuth 2.1 authorization server with mandatory PKCE (Proof Key for Code Exchange with `S256` challenge), accessible at `/admin/oauth`.

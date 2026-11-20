@@ -1,4 +1,4 @@
-# Enterprise Whitespace, Semantic Emojis, and Kanban Board
+# [Informational] Enterprise Whitespace, Semantic Emojis, and Kanban Board
 
 ## Overview
 

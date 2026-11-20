@@ -1,4 +1,4 @@
-# Model Context Protocol (MCP) Tools Reference Manual
+# [Informational] Model Context Protocol (MCP) Tools Reference Manual
 
 ## Overview
 

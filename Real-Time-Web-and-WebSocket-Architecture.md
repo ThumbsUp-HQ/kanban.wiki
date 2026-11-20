@@ -1,4 +1,4 @@
-# Real-Time Web and WebSocket Architecture
+# [Architectural] Real-Time Web and WebSocket Architecture
 
 ## Overview
 

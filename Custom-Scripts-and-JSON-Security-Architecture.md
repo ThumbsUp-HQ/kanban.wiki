@@ -1,4 +1,4 @@
-# Custom Scripts and JSON Security Architecture
+# [Architectural] Custom Scripts and JSON Security Architecture
 
 ## Overview
 

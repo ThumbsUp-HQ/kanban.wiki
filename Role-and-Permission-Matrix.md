@@ -1,4 +1,4 @@
-# Role and Permission Matrix
+# [Informational] Role and Permission Matrix
 
 This document defines the authoritative, fine-grained access control model across all 7 principal tiers in the 👍kanban platform.
 
@@ -16,6 +16,7 @@ The platform enforces Row-Level Security (FORCE RLS) at the PostgreSQL database 
 
 ---
 
+<a id="system-roles"></a>
 ## The 7 Principal Tiers
 
 1. **Guest (`WORKSPACE_GUEST` / `PROJECT_GUEST`):** Ephemeral or external collaborator. Confined strictly to explicitly shared objects with zero ambient project or workspace visibility.
@@ -28,6 +29,7 @@ The platform enforces Row-Level Security (FORCE RLS) at the PostgreSQL database 
 
 ---
 
+<a id="workspace-level-roles"></a>
 ## Master Capability Matrix
 
 | Operational Capability | Guest | Viewer | Member | Project Admin | Workspace Admin | Server Admin | Scoped MCP Agent |
