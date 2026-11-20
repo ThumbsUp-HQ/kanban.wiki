@@ -517,3 +517,16 @@ error:
   line_hints: [1, 3]
   count: 2
 ```
+
+#### 10. Entity Not Found
+Caller attempts to read or mutate a ticket or document that does not exist or is inaccessible:
+
+```yaml
+error:
+  code: NOT_FOUND
+  message: 'ticket not found: KAN-99999'
+  field: identifier
+  hint: Ticket 'KAN-99999' was not found or you do not have access. Search accessible tickets first.
+  fix_hint: Ticket 'KAN-99999' was not found or you do not have access. Search accessible tickets first.
+  cli_example: kanban-cli-agent search_tickets --query="KAN-99999"
+```
