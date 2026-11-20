@@ -24,6 +24,7 @@
   - [15. Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook)
   - [16. Migration and Cutover Runbook](Migration-and-Cutover-Runbook)
   - [17. Real-Time WebSockets](Real-Time-Web-and-WebSocket-Architecture)
+  - [18. Custom Scripts and JSON Security](Custom-Scripts-and-JSON-Security-Architecture)
 
 - **Reference Guides**
   - [Feature Comparison Matrix (35 Features)](Feature-Comparison)
