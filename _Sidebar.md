@@ -28,5 +28,5 @@
 
 - **Reference Guides**
   - [Feature Comparison Matrix (35 Features)](Feature-Comparison)
-  - [MCP Tools Reference (27 Tools)](MCP-Tools-Reference)
+  - [MCP Tools Reference (24 Tools)](MCP-Tools-Reference)
   - [REST API and OpenAPI Guide](REST-API-Architecture-and-OpenAPI-Guide)

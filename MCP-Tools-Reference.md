@@ -479,10 +479,10 @@ error:
   code: ALREADY_PROMOTED
   message: Sticky 'stk_01abc' has already been promoted to document 'DOC-KAN-42'
   field: id
-  target_doc_key: DOC-KAN-42
   hint: Sticky 'stk_01abc' has already been promoted to Doc 'DOC-KAN-42'. Use update on that Doc instead.
   fix_hint: Sticky 'stk_01abc' has already been promoted to Doc 'DOC-KAN-42'. Use update on that Doc instead.
   cli_example: kanban-cli-docs update --id="DOC-KAN-42"
+  target_doc_key: DOC-KAN-42
 ```
 
 #### 8. Surgical Diff Patch Target Not Found (Closest Match)
