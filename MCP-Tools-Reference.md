@@ -524,7 +524,7 @@ Caller attempts to read or mutate a ticket or document that does not exist or is
 ```yaml
 error:
   code: NOT_FOUND
-  message: 'ticket not found: KAN-99999'
+  message: ticket not found
   field: identifier
   hint: Ticket 'KAN-99999' was not found or you do not have access. Search accessible tickets first.
   fix_hint: Ticket 'KAN-99999' was not found or you do not have access. Search accessible tickets first.
