@@ -24,7 +24,7 @@
 - **Track 3: Security & Adoption Overview**
   - [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix)
   - [[Informational] Zero-Trust Security Architecture and Explicit Access Visibility](Zero-Trust-Security-and-Access-Visibility)
-  - [[Informational] Feature Comparison Matrix (35 Features)](Feature-Comparison)
+  - [[Informational] Feature Comparison Matrix (46 Features)](Feature-Comparison)
 
 - **Track 4: Engineering & Security Architecture**
   - [[Architectural] System Topology and Multi-Container Architecture](System-Topology-and-Multi-Container-Architecture)

@@ -94,7 +94,7 @@ Platform administrators manage enterprise governance through dedicated studios:
 | **Input Sanitization** | Basic HTML strip | Hostile Unicode lone-surrogate rejection, hidden-DOM pruner, SVG sandbox |
 | **Deployment Mode** | Complex multi-service Kubernetes only | Single-container standalone (`docker run`) or full multi-container production |
 
-For an exhaustive feature-by-feature evaluation across 35 criteria, see the [Feature Comparison Matrix](Feature-Comparison).
+For an exhaustive feature-by-feature evaluation across 46 criteria, see the [Feature Comparison Matrix](Feature-Comparison).
 
 ---
 
@@ -132,7 +132,7 @@ For an exhaustive feature-by-feature evaluation across 35 criteria, see the [Fea
 ### Track 3: Security & Adoption Overview
 1. [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix) - Visual ● / ◐ / ○ role and capability matrix across all 7 principal tiers.
 2. [[Informational] Zero-Trust Security Architecture and Explicit Access Visibility](Zero-Trust-Security-and-Access-Visibility) - PostgreSQL FORCE RLS, dynamic sharing pill, access manifests, and STRIDE threat mitigation.
-3. [[Informational] Feature Comparison Matrix (35 Features)](Feature-Comparison) - Comprehensive capability comparison across 35 features evaluating 👍kanban against Jira, Plane, GitHub, Vibe Kanban, Businessmap, and Codebeamer.
+3. [[Informational] Feature Comparison Matrix (46 Features)](Feature-Comparison) - Comprehensive capability comparison across 46 features evaluating 👍kanban against Jira, Plane, GitHub, Vibe Kanban, OpenAI Symphony, Businessmap, and Codebeamer.
 
 ### Track 4: Engineering & Security Architecture
 
