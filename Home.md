@@ -18,8 +18,8 @@ flowchart TD
     end
 
     subgraph Entrypoints["API & Protocol Gateways"]
-        FastAPI["FastAPI Application Server<br/>- Multi-Card Auth (AAL2)<br/>- Canonical Markdown Pipe<br/>- WebSocket Realtime Hub<br/>- REST API (184 routes)"]
-        MCP["3-Surface MCP Server<br/>- /mcp/agent (9 tools)<br/>- /mcp/docs (6 tools)<br/>- /mcp/admin (12 tools)<br/>- InlineSafeDumper YAML"]
+        FastAPI["FastAPI Application Server<br/>- Multi-Card Auth (AAL2)<br/>- Canonical Markdown Pipe<br/>- WebSocket Realtime Hub<br/>- REST API (242+ routes, 316+ operations)"]
+        MCP["3-Surface MCP Server<br/>- /mcp/agent (9 tools)<br/>- /mcp/docs (3 tools)<br/>- /mcp/admin (12 tools)<br/>- InlineSafeDumper YAML"]
     end
 
     subgraph Core["Database Engine & Object Graph"]
@@ -87,7 +87,7 @@ Platform administrators manage enterprise governance through dedicated studios:
 | Dimension | Legacy Trackers & Paywalled SaaS (Jira / Vibe Kanban) | 👍kanban Platform |
 | :--- | :--- | :--- |
 | **License & Cost** | Commercial SaaS / AGPL with paid AI paywalls | Pure Apache-2.0, zero paywalled features |
-| **Agent Interface** | 70-120 raw CRUD tool wrappers (15k-25k tokens) | 27 intent-driven MCP tools across 3 surfaces (<= 1.8k tokens for agent) |
+| **Agent Interface** | 70-120 raw CRUD tool wrappers (15k-25k tokens) | 24 intent-driven MCP tools across 3 surfaces (<= 1.8k tokens for agent) |
 | **Database Security** | Application-layer authorization checks | Hardware-enforced PostgreSQL `FORCE ROW LEVEL SECURITY` on all tenant tables |
 | **Network Isolation** | Monolithic container or open Docker bridge | Hardened 5-network isolation matrix (`edge`, `app`, `data`, `sandbox`, `egress`) |
 | **Scripted Workflows & Helpers** | Basic webhooks with no blocking execution | Atomic synchronous Wasm validators/mutators and async AI agent gates |
@@ -126,8 +126,8 @@ For an exhaustive feature-by-feature evaluation across 35 criteria, see the [Fea
 3. [[Informational] Ticket Screen, Peek Drawer, and Work Item Architecture](Ticket-Screen-and-Work-Item-Features) - 960px peek drawer, 17 enterprise work-item features, properties rail, and 4-tab activity stream.
 4. [[Informational] Hierarchical Docs, Project Stickies, and Smart Promotion](Hierarchical-Docs-and-Stickies-with-Smart-Promotion) - ltree page trees, color-coded sticky masonry, and lossless AI-assisted promotion to Docs.
 5. [[Informational] Blinking Cursor Sparkle Completion Engine](Blinking-Cursor-Sparkle-Completion-Engine) - Sub-300ms inline Fill-In-the-Middle (FIM) ghost text with surgical right-click disambiguation.
-6. [[Informational] Model Context Protocol (MCP) Tools Reference Manual](MCP-Tools-Reference) - Exhaustive specification of all 27 MCP tools, parameter schemas, LOD tiers, and destructive token workflows.
-7. [[Informational] REST API Architecture and OpenAPI Integration Guide](REST-API-Architecture-and-OpenAPI-Guide) - Technical guide to the 184-route FastAPI backend, interactive OpenAPI documentation, and TypeScript SDK.
+6. [[Informational] Model Context Protocol (MCP) Tools Reference Manual](MCP-Tools-Reference) - Exhaustive specification of all 24 MCP tools, parameter schemas, LOD tiers, and destructive token workflows.
+7. [[Informational] REST API Architecture and OpenAPI Integration Guide](REST-API-Architecture-and-OpenAPI-Guide) - Technical guide to the 242+ route FastAPI backend, interactive OpenAPI documentation, and TypeScript SDK.
 
 ### Track 3: Security & Adoption Overview
 1. [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix) - Visual ● / ◐ / ○ role and capability matrix across all 7 principal tiers.

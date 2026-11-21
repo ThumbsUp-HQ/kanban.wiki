@@ -37,7 +37,24 @@ flowchart TD
 
 Where:
 - **Roles:** `Owner`, `Admin`, `Member`, `Guest`.
-- **Granular ACL Masks:** `VIEW` (0x01), `EDIT` (0x02), `DELETE` (0x04), `ADMIN` (0x08), `SHARE` (0x10).
+- **Authoritative 8-Bit Capability Bitmask (`Capability(IntFlag)`):**
+  * `VIEW` (`0x01` / `1`): Read ticket summary, description, and metadata.
+  * `COMMENT` (`0x02` / `2`): Add comments to discussions and activity feeds.
+  * `EDIT` (`0x04` / `4`): Mutate scalar fields, tags, and assignments.
+  * `TRANSITION` (`0x08` / `8`): Move card state across workflow stages.
+  * `LINK` (`0x10` / `16`): Create or sever typed object links.
+  * `SHARE` (`0x20` / `32`): Modify access audience and direct object sharing.
+  * `ADMIN` (`0x40` / `64`): Manage permissions, scripted fields, and audit settings.
+  * `DELETE` (`0x80` / `128`): Soft-trash or permanently purge entities.
+  * `ALL` (`0xFF` / `255`): Full administrative capability mask.
+- **`SCOPE_CAPABILITY_MAP`:** Maps OAuth/API key scopes to capabilities:
+  * `session`: `Capability.ALL` (`0xFF`)
+  * `read`, `agent:read`, `docs:read`, `admin:read`: `Capability.VIEW` (`0x01`)
+  * `comment`: `Capability.VIEW | Capability.COMMENT` (`0x03`)
+  * `write`: `Capability.VIEW | Capability.COMMENT | Capability.EDIT | Capability.TRANSITION | Capability.LINK` (`0x1F`)
+  * `agent:write`: `Capability.VIEW | Capability.COMMENT | Capability.EDIT | Capability.TRANSITION | Capability.LINK` (`0x1F`)
+  * `docs:write`: `Capability.VIEW | Capability.COMMENT | Capability.EDIT | Capability.LINK` (`0x17`)
+  * `admin:write`: `Capability.ALL` (`0xFF`)
 - **Agent OBO Key Intersection:** When an autonomous agent acts on behalf of a user using an API key, the effective permission is clamped:
   ```
   AgentEffectiveAccess = UserPermissions INTERSECT KeyScopeConstraints

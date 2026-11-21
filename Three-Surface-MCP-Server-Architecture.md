@@ -4,7 +4,7 @@
 
 The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonomous engineering agents to interact with development platforms. However, conventional tracker integrations (such as legacy Jira REST bridges and generic CRUD wrappers) expose raw REST endpoints 1:1 as MCP tools. This naive approach results in 70 to 120 bloated tools consuming 15,000 to 25,000 context tokens before the agent begins reasoning, causing catastrophic context exhaustion and multi-turn thrashing.
 
-👍kanban rejects the CRUD-wrapper pattern. Instead, it implements an **Intent-Driven Architecture** organized into **three isolated streamable surfaces** (`2025-06-18` protocol specification), exposing exactly 27 cohesive tools designed specifically for autonomous agent cognition.
+👍kanban rejects the CRUD-wrapper pattern. Instead, it implements an **Intent-Driven Architecture** organized into **three isolated streamable surfaces** (`2025-06-18` protocol specification), exposing exactly 24 cohesive tools (9 `/mcp/agent`, 3 `/mcp/docs`, 12 `/mcp/admin`) designed specifically for autonomous agent cognition.
 
 ---
 
@@ -15,7 +15,7 @@ The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonom
 flowchart TD
     subgraph Hub["👍kanban Multi-Surface MCP Server"]
         Agent["/mcp/agent<br/>- 9 Execution & QA Tools<br/>- Token budget: <= 1,850 tokens<br/>- Zero Admin / Delete permissions"]
-        Docs["/mcp/docs<br/>- 6 Knowledge & Spec Tools<br/>- Token budget: <= 1,350 tokens<br/>- Stickies & Hierarchical Docs"]
+        Docs["/mcp/docs<br/>- 3 Knowledge & Spec Tools<br/>- Token budget: <= 1,350 tokens<br/>- Search, Create, Update Docs"]
         Admin["/mcp/admin<br/>- 12 Lifecycle & Ops Tools<br/>- Token budget: <= 2,800 tokens<br/>- Mandatory AAL2 Protection<br/>- 2-Stage Destructive Confirmation"]
     end
 
@@ -40,10 +40,10 @@ Dedicated to autonomous software development, testing, and QA agents (such as Cl
 - **Token Efficiency:** The entire tool manifest consumes only 1,759 tokens, comfortably fitting within the strict 1,850-token specification ceiling.
 - **Intent Consolidation:** Replaces multi-step CRUD sequences with atomic actions like `begin_work` (claims ticket, starts sprint, links active cycle, posts plan) and `complete_work` (verifies blockers, records QA proof, marks done).
 
-### 2. `/mcp/docs` (6 Knowledge and Specification Tools)
+### 2. `/mcp/docs` (3 Knowledge and Specification Tools)
 Dedicated to technical documentation, architecture research, and specification authoring.
-- **Capabilities:** Document creation, ltree hierarchy traversal, markdown search, sticky note management, and AI-assisted sticky-to-doc promotion.
-- **Token Efficiency:** Tool manifest utilizes 1,177 tokens against a 1,350-token budget ceiling.
+- **Capabilities:** Document creation, markdown search, and content updates (`search`, `create`, `update`).
+- **Token Efficiency:** Tool manifest utilizes under 800 tokens against a 1,350-token budget ceiling.
 
 ### 3. `/mcp/admin` (12 Governance and Lifecycle Tools)
 Dedicated to platform administrators and privileged automation operators.

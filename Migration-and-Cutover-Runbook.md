@@ -71,7 +71,7 @@ flowchart LR
 | **2** | **Object Link Auditor** | Zero orphaned links, cross-tenant leaks, or invalid hierarchy cycles. |
 | **3** | **Markdown Fidelity** | 100% of descriptions render valid Markdown; zero unparsed HTML tags. |
 | **4** | **Principal & ACL Parity** | All users, groups, and permissions map accurately to 👍kanban roles. |
-| **5** | **MCP Surface Health** | All 27 MCP tools return clean schemas and pass handshake benchmarks. |
+| **5** | **MCP Surface Health** | All 24 MCP tools return clean schemas and pass handshake benchmarks. |
 | **6** | **Performance Latency** | Board view initial load under 100ms; REST API p95 latency under 50ms. |
 
 ### Phase 6: DNS Cutover and Traffic Switch

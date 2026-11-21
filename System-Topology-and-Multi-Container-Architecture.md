@@ -17,7 +17,7 @@ The platform source code is organized into modular packages:
 ```
 kanban/
 |-- kanban/                  # FastAPI web server, REST API, WebSocket hub, content pipelines
-|   |-- api/v1/              # Versioned API routes (184 endpoints, OpenAPI 3.1.0)
+|   |-- api/v1/              # Versioned API routes (242+ endpoints, 316+ operations, OpenAPI 3.1.0)
 |   |-- auth/                # Multi-card authentication studio, session management, CSRF
 |   |-- content/             # Canonical Markdown normalizer, Unicode guards, hidden-DOM pruner
 |   |-- realtime/            # Distributed WebSocket hub, connection manager, event router
@@ -26,9 +26,9 @@ kanban/
 |   |-- migrations/          # Alembic schema migrations (kanban_migrator)
 |   |-- models/              # SQLAlchemy 2.0 models with FORCE ROW LEVEL SECURITY
 |   `-- auditor/             # Universal object link integrity auditor and purger
-|-- mcp/                     # Three-surface Model Context Protocol server
+|-- mcp/                     # Three-surface Model Context Protocol server (24 tools total)
 |   |-- surfaces/agent/      # /mcp/agent (9 execution & QA tools)
-|   |-- surfaces/docs/       # /mcp/docs (6 knowledge & sticky tools)
+|   |-- surfaces/docs/       # /mcp/docs (3 knowledge & doc tools: search, create, update)
 |   |-- surfaces/admin/      # /mcp/admin (12 governance & lifecycle tools)
 |   `-- yaml_out.py          # InlineSafeDumper YAML serializer for token efficiency
 `-- agent/                   # Autonomous AI runtime and orchestration engine

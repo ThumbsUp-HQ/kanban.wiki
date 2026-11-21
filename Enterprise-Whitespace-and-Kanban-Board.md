@@ -64,7 +64,7 @@ sequenceDiagram
     Store->>API: PATCH /api/v1/issues/{id} (state: "Done")
     alt Transition Accepted
         API-->>Store: 200 OK & Updated Version ETag
-        API->>WS: Broadcast ISSUE_UPDATED event
+        API->>WS: Broadcast issue.updated event
         WS-->>UI: Real-time sync to all other connected peers
     else Transition Rejected / Gate Failed
         API-->>Store: 409 Conflict / 422 Unprocessable

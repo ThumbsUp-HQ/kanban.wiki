@@ -73,6 +73,7 @@ SVG files uploaded or embedded in documentation can contain malicious `<script>`
 ### Media Proxying and SSRF Protection
 
 When documentation references external image URLs, the image is retrieved through a hardened server-side media proxy:
+- **Cryptographic HMAC Signature:** Images are signed with a server-side HMAC key (`GET /api/v1/media-proxy?u=<url>&sig=<HMAC>`) preventing open proxy abuse.
 - **Private Subnet Blocking:** The media proxy forbids connections to loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), and private RFC 1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
 - **IP Leak Prevention:** Users viewing tickets do not expose their local IP address or browser fingerprint to external third-party image hosts.
 - **Content-Type Validation:** Responses are validated to ensure only genuine image MIME types (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) are proxied.
@@ -81,12 +82,13 @@ When documentation references external image URLs, the image is retrieved throug
 sequenceDiagram
     autonumber
     actor Browser as User Browser
-    participant App as Media Proxy (/api/v1/media)
+    participant App as Media Proxy (GET /api/v1/media-proxy)
     participant DNS as DNS Resolver & IP Validator
     participant Ext as Remote Image Host
 
-    Browser->>App: GET /api/v1/media?url=https://example.com/spec.png
-    App->>DNS: Resolve Hostname to IP
+    Browser->>App: GET /api/v1/media-proxy?u=<url>&sig=<HMAC>
+    App->>App: Verify HMAC Signature
+    App->>DNS: Resolve Hostname to IP & Pin Socket
     alt IP in RFC 1918 / Loopback / Link-Local
         DNS-->>App: Rejected (SSRF Blocked)
         App-->>Browser: 403 Forbidden (SSRF Violation)

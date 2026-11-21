@@ -262,7 +262,7 @@ sequenceDiagram
 - **CLI Example:** `kanban-cli-admin manage_principals_and_groups --action="list"`
 
 ### 4. `manage_access_policies`
-- **Description:** Inspect and update fine-grained ACL masks (`VIEW`, `EDIT`, `DELETE`, `ADMIN`, `SHARE`) on Universal Object Graph entities.
+- **Description:** Inspect and update fine-grained 8-bit capability bitmasks (`VIEW` [0x01], `COMMENT` [0x02], `EDIT` [0x04], `TRANSITION` [0x08], `LINK` [0x10], `SHARE` [0x20], `ADMIN` [0x40], `DELETE` [0x80], `ALL` [0xFF]) on Universal Object Graph entities.
 - **Required Parameters:**
   - `action` (string): `read_manifest`, `grant`, `revoke`.
 - **Optional Parameters:**
