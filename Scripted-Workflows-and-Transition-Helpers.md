@@ -123,3 +123,50 @@ stateDiagram-v2
 3. **Gate Approval (`✅🤖`):**
    - When all criteria are certified, the gate resolves to approved.
    - The card transitions smoothly into the destination column, stamped with an immutable cryptographic verification badge.
+
+---
+
+## The Easiest 3-Step Recipe to Implement an Automated QA Gate on `Done`
+
+You can enforce automated Definition-of-Done verification on any project board in three steps without writing custom glue code:
+
+### Step 1: Register and Probe Your AI Provider (`/admin/ai`)
+1. Open **AI Providers & Token Caps Studio** at `/admin/ai` and click **`+ Register Provider`**.
+2. Place your API secret key in the **API Secret Key** field at the top of the drawer (optional for local Ollama), configure the **HTTP Base URL** and hard **Cutoff Timeout (ms)** (for example `20000` ms or `35000` ms), and click **`🔍 Probe Models`** to replace defaults exclusively with live discovered models.
+
+![Gemini Provider Editor with Top API Key and Probed Models](images/62-ai-provider-gemini-top-key-probe.png)
+
+![Ollama Provider Editor with Live Probed Models and Cutoff Timeout](images/63-ai-provider-ollama-probed-models.png)
+
+### Step 2: Register an Agent Definition (`/admin/agents`)
+1. Open **Autonomous Agent Definitions Studio** at `/admin/agents` and click **`+ Register Agent`**.
+2. Choose **In-App SDK**, pick your provider (`ollama`, `openai`, or `gemini`), click one of the **Probed Models** quick-pick chips (such as `gemma3:4b` or `gpt-4o-mini`), set the timeout cutoff, and enter your QA rubric in **System Instructions**.
+
+![QA Done Gate Agent Definition with Probed Model Quick-Picks](images/64-agent-qa-done-definition.png)
+
+### Step 3: Attach the Hook to `In Progress -> Done` via `+ Workflow`
+1. On the Kanban board, click **`+ Workflow`** on the **`Done`** column header (or open `/projects/KAN/settings/workflows`).
+2. Select `From State: In Progress`, `To State: Done`, `Hook Kind: Agent Transition Helper`, your `@qa-done-gate` agent, and `Failure Policy: Fail-Closed`, then click **Attach Hook**.
+
+![Attach Workflow Helper Hook Dialog for In Progress to Done](images/65-workflow-attach-qa-done-gate.png)
+
+---
+
+## In-Transition Gate Ideas Gallery
+
+### Idea 1: Fast 2B/4B Gemma Triage & Auto-Labeler (`Backlog -> Todo`)
+Attach a fast local edge model (`gemma4:e2b` or `granite3.3:2b`, `timeout_ms: 15000`) with `allowed_mutable_fields: ["labels", "priority"]` to automatically classify incoming backlog tickets, apply `needs-triage` or component labels, and reject empty one-line placeholders before sprint planning.
+
+### Idea 2: Security & Secret Scan Gate (`Todo -> In Progress`)
+Attach an `agent_interceptor` or Tier A Wasm `sync_validator` on `Todo -> In Progress` to verify that work items touching authentication, RBAC, or database migrations include a threat model checklist and zero pasted credentials before engineering begins.
+
+### Idea 3: Automated Definition-of-Done QA Gate (`In Progress -> Done`)
+Require completed acceptance criteria and documented unit/QA verification evidence before any card can land in `Done`:
+- **Positive Transition (`KAN-1` Approved):** A ticket with checked Acceptance Criteria and documented Verification Proof passes the gate, lands in `Done`, and receives a persisted `## ✅🤖 Workflow Transition Gate Approved` rationale comment.
+
+![Positive Gate Approval Landing Ticket in Done](images/66-qa-gate-positive-approved-done.png)
+
+- **Negative Transition (`KAN-2` Vetoed):** An unverified or impossible ticket (such as `"Build a rocket ship and serve ice cream on Saturn"` with no design doc, no tests, and no proof) is **vetoed** and kept safely in `In Progress` with an itemized `🛑🤖 Gate` rejection comment.
+
+![Negative Gate Veto Blocking Saturn Ice Cream Ticket in In Progress](images/67-qa-gate-negative-saturn-ice-cream-vetoed.png)
+
