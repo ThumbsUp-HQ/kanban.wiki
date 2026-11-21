@@ -34,7 +34,10 @@
   - [[Architectural] Clean-DB Testing and Governance Gates](Clean-DB-Testing-and-Governance-Gates)
   - [[Architectural] Admin Custom Scripted Fields and Sandboxed Execution](Admin-Custom-Scripted-Fields-and-Sandbox)
   - [[Architectural] Custom Scripts and JSON Security Architecture](Custom-Scripts-and-JSON-Security-Architecture)
-  - <details><summary>Engineering Appendix</summary>
+  - <details>
+    <summary>Engineering Appendix</summary>
+
     - [[Architectural] 👍kanban: Architecture Specification Delta & Gap Analysis](Architecture-Delta-and-Missing-Features)
     - [[Architectural] 👍kanban User Task & Architecture QA Verification Matrix](User-Tasks-and-QA-Matrix)
+
     </details>
