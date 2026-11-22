@@ -61,6 +61,17 @@ Where:
   ```
   An agent cannot escalate privileges beyond the user who generated the key, nor can it exceed the explicit scope configured on the key.
 
+### Monotonic CredentialBoundary Enforcement
+
+All issued credentials (MCP API keys, personal user tokens, and OAuth 2.1 access tokens) enforce a strict, monotonic privilege ceiling via the `CredentialBoundary` kernel:
+
+- **Monotonic Clamping:** An issued key can only narrow privileges, never expand them. The effective capability bitmask of any token is computed as:
+  ```
+  TokenEffectiveCapability = IssuerActiveCapability BITWISE-AND KeyCapabilityMask
+  ```
+- **Read-Only Scoping:** When minting a read-only token (`capability_mask = 1`, `VIEW` only), the system emits strictly read-only scopes (`${surface}:read`). Write scopes (`${surface}:write`) are completely withheld. Any incoming API or MCP invocation carrying a write payload is rejected at the route gateway before reaching application logic.
+- **Allowed CIDRs (Optional Network Pinning):** Administrators and users can bind keys to explicit IPv4 or IPv6 CIDR subnets (e.g., `192.168.1.0/24, 2001:db8::/32`). Invocations from client IP addresses outside the allowlist receive an immediate `403 Forbidden` (`FORBIDDEN_CIDR`).
+
 ---
 
 ## PostgreSQL FORCE ROW LEVEL SECURITY (100% Coverage)
@@ -134,13 +145,32 @@ When an agent reads a resource with an elevated confidentiality label, its sessi
 
 ---
 
+## Distributed Runner Dedicated mTLS Port (:8444) and PoP Handshake
+
+Remote execution daemons and test runners never share general HTTP application ingress. Instead, they authenticate through a dedicated mutual TLS port:
+
+- **Dedicated Port `:8444`:** Distributed runners communicate exclusively with the orchestrator over port `:8444`. Port `:8921` handles human web traffic and general REST/MCP calls, while `:8444` enforces mandatory client certificate exchange.
+- **Cryptographic Proof-of-Possession (PoP):** During runner enrollment, the daemon generates a local private key and presents a hardware-bound CSR. Upon successful verification of the short-lived enrollment token (15-minute TTL), the orchestrator signs the client certificate. Every subsequent WebSocket connection requires a cryptographic Proof-of-Possession challenge, verifying the daemon possesses the matching private key before receiving build workloads.
+- **Hardware-Bound Certificate Rotation:** Certificates cannot be silently renewed. If a runner certificate expires or requires rotation, the administrator revokes the runner identity in `/admin/agent-runners` (requiring AAL2 step-up verification), mints a fresh enrollment token, and re-enrolls the runner host.
+
+---
+
+## Private-Only Internal MCP Route Isolation (/internal/v1/mcp/*)
+
+Internal agent orchestration, runner dispatch, and distributed tool calls are isolated from external edge routing:
+
+- **Zero Edge Routing:** All `/internal/v1/mcp/*` endpoints are bound strictly to internal container networks (`app_net`, `data_net`). Reverse proxies (`edge_net`) explicitly drop or block `/internal/*` request paths from external ingress.
+- **mTLS Verification:** Calls across internal MCP routes require valid internal mTLS certificates or cryptographic service-principal tokens signed by the local authority. Unauthorized external callers cannot reach or probe internal agent pipelines.
+
+---
+
 ## STRIDE Threat Mitigation Matrix
 
 | Threat Category | Potential Attack Vector | 👍kanban Architectural Defense |
 | :--- | :--- | :--- |
-| **Spoofing** | Forged session cookies or stolen API tokens | Multi-Card AAL2 enforcement, cryptographic token binding, and WebAuthn Passkeys. |
+| **Spoofing** | Forged session cookies or stolen API tokens | Multi-Card AAL2 enforcement, cryptographic token binding, dedicated `:8444` mTLS PoP, and WebAuthn Passkeys. |
 | **Tampering** | Parameter manipulation or state corruption | PostgreSQL immutable audit ledger and Wasm state transition validators. |
 | **Repudiation** | Denying ticket edits or deletions | Cryptographically signed append-only activity ledger recording principal IDs. |
-| **Information Disclosure** | Cross-tenant data leakage or ID enumeration | PostgreSQL FORCE RLS on 100% of tables and uniform 404 anti-enumeration responses. |
-| **Denial of Service** | Deep query recursion or token exhaustion | Strict limit of 16 WebSocket conns per user, query depth caps, and MCP token budgets. |
-| **Elevation of Privilege** | Agent tool escalation or script escape | Sandboxed Wasm/nsjail execution and two-stage destructive confirmation tokens. |
+| **Information Disclosure** | Cross-tenant data leakage or ID enumeration | PostgreSQL FORCE RLS on 100% of tables, `/internal/v1/mcp/*` edge isolation, and uniform 404 anti-enumeration responses. |
+| **Denial of Service** | Deep query recursion or token exhaustion | Strict limit of 16 WebSocket conns per user, query depth caps, CIDR filtering, and MCP token budgets. |
+| **Elevation of Privilege** | Agent tool escalation or script escape | Sandboxed Wasm/nsjail execution, monotonic `CredentialBoundary` ceiling, and two-stage destructive confirmation tokens. |

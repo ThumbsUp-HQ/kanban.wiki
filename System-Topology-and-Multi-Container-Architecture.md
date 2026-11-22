@@ -90,11 +90,13 @@ For production environments, 👍kanban deploys as a multi-container stack compa
 
 ```mermaid
 flowchart TD
-    Proxy["Reverse Proxy (Caddy / Nginx)"] -->|edge_net| App["👍kanban App Container (FastAPI)<br/>- Uvicorn ASGI workers (UID 65532)<br/>- Multi-Card Auth & AAL2 Middleware<br/>- WebSocket Hub & Markdown Pipelines"]
+    Proxy["Reverse Proxy (Caddy / Nginx)"] -->|edge_net: 8921| App["👍kanban App Container (FastAPI)<br/>- Uvicorn ASGI workers (UID 65532)<br/>- Multi-Card Auth & AAL2 Middleware<br/>- WebSocket Hub & Markdown Pipelines"]
+    Runners["Distributed Agent Runners"] -->|mTLS: 8444| App
     
-    App -->|data_net| PG["PostgreSQL 16 DB<br/>- FORCE RLS (100%)<br/>- pgvector + ltree<br/>- Isolated data_net"]
-    App -->|sandbox_net| Sandbox["Sandbox Execution Runtime<br/>- Wasmtime runtime<br/>- nsjail runner<br/>- Zero data_net route"]
-    App -->|egress_llm_net| AI["External AI Providers<br/>- OpenAI, Gemini<br/>- Local Ollama<br/>- mTLS repo runners"]
+    App -->|data_net: 5432| PG["PostgreSQL 16 DB<br/>- FORCE RLS (100%)<br/>- pgvector + ltree<br/>- Isolated data_net"]
+    App -->|sandbox_net: IPC| Sandbox["Sandbox Execution Runtime<br/>- Wasmtime runtime<br/>- nsjail runner<br/>- Zero data_net route"]
+    App -->|egress_llm_net: 443| AI["External AI Providers<br/>- OpenAI, Gemini<br/>- Local Ollama"]
+    App -.->|internal_net| InternalMCP["Private /internal/v1/mcp/*<br/>- Runner task dispatch<br/>- Zero edge routing"]
 ```
 
 ![Standalone to Production Compose Export](images/27-standalone-compose-export.png)
@@ -107,11 +109,17 @@ To prevent lateral movement and enforce zero-trust network boundaries, container
 
 | Network Name | Connected Services | Allowed Ingress / Egress | Security Rationale |
 | :--- | :--- | :--- | :--- |
-| **`edge_net`** | Reverse proxy, Web application | External HTTP/S traffic to port 8921 | Shields backend application from direct internet exposure; terminates TLS. |
-| **`app_net`** | Web application, Redis / cache (optional) | Inter-service caching and session distribution | Segregates application control plane from database and storage layers. |
+| **`edge_net`** | Reverse proxy, Web application | External HTTP/S (8921) & Runner mTLS (8444) | Shields backend application from direct exposure; terminates TLS and dedicated mTLS. Blocks external `/internal/v1/mcp/*`. |
+| **`app_net`** | Web application, Redis / cache (optional) | Inter-service caching, session distribution, internal MCP | Segregates application control plane; isolates `/internal/v1/mcp/*` routes from external edge ingress. |
 | **`data_net`** | Web application, PostgreSQL 16 | PostgreSQL TCP (port 5432) | Strictly internal. The database has zero external routing or internet gateway. |
 | **`sandbox_net`** | Web application, Custom Script runner | Unix socket / IPC pipe | Completely air-gapped. Scripts have zero route to `data_net` or the internet. |
 | **`egress_llm_net`** | Web application, LLM egress gateway | Outbound HTTPS to pinned AI API endpoints | Limits external outbound traffic exclusively to configured LLM APIs. |
+
+### Monotonic CredentialBoundary Across Container Mesh
+
+Across all service boundaries in the multi-container topology, security tokens enforce monotonic `CredentialBoundary` constraints:
+- **Capability Bitmask Ceiling:** Tokens cannot exceed the active permissions of the issuing principal. A key minted with `capability_mask = 1` (`VIEW` only) emits strictly `${surface}:read` scopes and cannot perform mutating operations across any network boundary.
+- **CIDR Subnet Pinning:** Invocations carry optional `allowed_cidrs` constraints, rejecting requests originating from non-whitelisted IP addresses before requests reach application or database layers.
 
 ### Process Hardening and Least Privilege
 

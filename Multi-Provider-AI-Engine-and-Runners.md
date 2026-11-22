@@ -175,23 +175,35 @@ sequenceDiagram
     participant Daemon as Remote Runner Daemon
 
     Admin->>Studio: Click "+ Mint Runner Token"
-    Studio->>Server: Generate ephemeral enrollment token & mTLS cert
-    Server-->>Studio: Return copyable docker/cli run snippet
-    Admin->>Daemon: Launch daemon with enrollment token
-    Daemon->>Server: Establish mTLS WebSocket handshake
-    Server->>Server: Verify cryptographic certificate fingerprint
+    Studio->>Server: Generate single-use enrollment token (Max 15 min TTL)
+    Server-->>Studio: Return copyable CLI enrollment snippet
+    Admin->>Daemon: Execute enrollment on runner host
+    Daemon->>Server: Connect to dedicated mTLS port :8444 with PoP handshake
+    Server->>Server: Verify token & bind X.509 client certificate
     Server-->>Daemon: Channel verified: Runner enters "ONLINE"
-    Daemon->>Server: Heartbeat ping every 15s (CPU, RAM, active jobs)
+    Daemon->>Server: Heartbeat ping every 15s over :8444 (CPU, RAM, active jobs)
 ```
 
 ![Agent Runner Studio Overview](images/45-admin-runner-studio.png)
 
 ![Runner Mint Token Modal](images/61-runner-mint-token-modal.png)
 
-### Runner Infrastructure:
-- **mTLS Mutual Authentication:** Cryptographic X.509 mutual TLS guarantees that only authorized worker nodes connect to the orchestrator.
-- **Copyable Enrollment Snippets:** One-click copyable `docker run` and CLI commands for instant daemon deployment on build hosts.
-- **Heartbeat Monitoring:** Real-time visibility into runner health, active execution count, CPU load, and container status.
+### Runner Infrastructure and Protocol Security
+
+- **Dedicated Port `:8444` and Proof-of-Possession Handshake:** Distributed runners connect exclusively over dedicated mutual TLS port `:8444`. Port `:8444` rejects standard HTTP requests and unauthenticated TLS handshakes, demanding a valid X.509 client certificate verified via a cryptographic Proof-of-Possession (PoP) challenge.
+- **Single-Use Enrollment Token (Max 15-Minute TTL):** When an administrator clicks `+ Mint Runner Token` in `/admin/agent-runners` (requiring AAL2 step-up authentication), the orchestrator mints an ephemeral enrollment token valid for at most 15 minutes (900 seconds). Upon first enrollment or expiration, the token is permanently invalidated.
+- **CLI Enrollment Syntax:** The studio generates an exact command to enroll the host daemon:
+  ```bash
+  echo "${ENROLLMENT_TOKEN}" | uv run kanban-agent-runner enroll \
+    --url https://kanban.example.com \
+    --token-stdin \
+    --pool default
+  ```
+- **Hardware-Bound Certificate Rotation Guidance:** Runner client certificates are hardware-bound to the host and cannot be renewed in place. To rotate a certificate or decommission a host:
+  1. Revoke the existing runner in `/admin/agent-runners` (AAL2 challenge confirmed).
+  2. Mint a fresh enrollment token (15-minute TTL).
+  3. Re-enroll the runner daemon using the CLI command above.
+- **Private `/internal/v1/mcp/*` Runner Ingress Isolation:** All daemon polling, task dispatch, and execution telemetry endpoints (`/internal/v1/mcp/*`) are strictly segregated from public edge networks. They are reachable only over the internal container network via authenticated mTLS.
 
 ---
 
@@ -206,7 +218,7 @@ When an agent session exhibits anomalous activity or a credential leak is detect
 ## Remote mTLS Repository Runners
 
 For long-running verification tasks (e.g. compiling large C++ or Rust binaries, running full end-to-end Playwright suites), tasks are dispatched to external **mTLS Runners**:
-- **Mutual TLS Authentication (mTLS):** Both the 👍kanban server and the runner verify cryptographic X.509 certificates.
+- **Mutual TLS Authentication (mTLS):** Both the 👍kanban server and the runner verify cryptographic X.509 certificates over dedicated port `:8444`.
 - **WebSocket Streaming:** Real-time log output and build artifacts stream back over encrypted WebSocket channels.
 - **Read-Only Volume Mounting:** The repository is mounted read-only to prevent unauthorized code mutations on the build host.
 
