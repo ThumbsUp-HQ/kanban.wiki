@@ -37,7 +37,7 @@ The migration subsystem in `kanban/importer/` provides modular importers tailore
 | **GitHub Issues** | Issues JSON export / REST API dump | Issues, Pull Request links, Milestones, Labels | Milestones mapped to Cycles; Labels mapped to ProjectLabels | Downloaded and cryptographically hashed |
 | **Linear** | Linear JSON export / CSV archive | Issues, Cycles, Modules, Relations, Triage states | State taxonomy normalization; relations mapped to object_links | Assets fetched with token authorization |
 | **Plane-DB** | PostgreSQL dump + MinIO bucket (`scripts/export_plane_db.py`) | Workspaces, Projects, States, Issues, Docs, Stickies | 1:1 Universal Object Graph restoration | Direct streaming from MinIO S3 bucket |
-| **Canonical CSV** | RFC 4180 CSV / WinZip AES-256 ZIP (`KAN-316`) | 16-column canonical work items | JSON-encoded custom fields; CWE-1236 neutralized | Attachment metadata linked via URLs |
+| **Canonical CSV** | RFC 4180 CSV / Password-Protected ZIP (AES-256) (`KAN-316`) | 16-column canonical work items | JSON-encoded custom fields; CWE-1236 neutralized | Attachment metadata linked via URLs |
 
 ### Jira ADF to Canonical Markdown Conversion
 
@@ -114,7 +114,7 @@ During organizational consolidations, teams frequently need to merge entire proj
 
 ---
 
-## 5. Canonical CSV Import, Export, and WinZip AES-256 Packaging
+## 5. Canonical CSV Import, Export, and Password-Protected ZIP (AES-256) Packaging
 
 Ticket `KAN-316` establishes enterprise CSV data interchange governance across system, workspace, and role tiers:
 
@@ -144,9 +144,9 @@ Spreadsheet applications (such as Microsoft Excel and LibreOffice Calc) interpre
 - **On Export:** Any cell beginning with a formula trigger character is neutralized by prepending a single quote (`'`).
 - **On Import:** The importer strips the protective prefix (`desanitize_cell_from_import`) before storing prose in PostgreSQL.
 
-### WinZip AE-2 (AES-256) Password-Protected Packaging
+### Password-Protected ZIP (AES-256) Packaging
 
-For highly confidential environments, CSV archives can be exported inside WinZip AE-2 encrypted ZIP containers:
+For highly confidential environments, CSV archives can be exported inside password-protected ZIP (AES-256) containers:
 - **Cryptographic Standard:** AES-256 in Counter Mode (CTR) with PBKDF2-HMAC-SHA256 key derivation (1000 iterations) and 10-byte HMAC-SHA256 authentication tags.
 - **Strict Password Policy:** Passwords must meet a minimum length of 12 characters.
 - **Volatile Memory Sanitization:** Cryptographic key buffers are actively zeroized (`zeroize(aes_key, hmac_key)`) in mandatory Python `finally` blocks to prevent memory residue attacks.
