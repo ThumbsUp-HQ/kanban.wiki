@@ -101,7 +101,7 @@ flowchart TD
 
 ![Plane Migration Import Studio Step 1](images/49-admin-plane-import-studio.png)
 
-![Plane Migration Studio Dry-Run Simulation](images/62-plane-migration-dry-run.png)
+![Plane Migration Studio Dry-Run Simulation](images/71-plane-migration-dry-run.png)
 
 ### Key Plane Migration Capabilities:
 1. **Direct JSON Ingestion:** Accepts standard Plane export bundles via direct drag-and-drop file upload or pasting raw JSON.

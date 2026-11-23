@@ -24,6 +24,7 @@
 - **Track 3: Security & Adoption Overview**
   - [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix)
   - [[Informational] Zero-Trust Security Architecture and Explicit Access Visibility](Zero-Trust-Security-and-Access-Visibility)
+  - [[Informational] Security Architecture and STRIDE Threat Model Matrix](Security-and-STRIDE-Threat-Matrix)
   - [[Informational] Feature Comparison Matrix (46 Features)](Feature-Comparison)
 
 - **Track 4: Engineering & Security Architecture**

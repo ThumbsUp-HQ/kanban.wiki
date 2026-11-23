@@ -166,6 +166,8 @@ Internal agent orchestration, runner dispatch, and distributed tool calls are is
 
 ## STRIDE Threat Mitigation Matrix
 
+For the complete architectural taxonomy, see [[Informational] Security Architecture and STRIDE Threat Model Matrix](Security-and-STRIDE-Threat-Matrix), covering the complete Asset Inventory Matrix (`A1` to `A6`) and Entry Point Catalog (`E1` to `E8`).
+
 | Threat Category | Potential Attack Vector | 👍kanban Architectural Defense |
 | :--- | :--- | :--- |
 | **Spoofing** | Forged session cookies or stolen API tokens | Multi-Card AAL2 enforcement, cryptographic token binding, dedicated `:8444` mTLS PoP, and WebAuthn Passkeys. |

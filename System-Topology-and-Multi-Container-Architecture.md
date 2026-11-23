@@ -17,7 +17,7 @@ The platform source code is organized into modular packages:
 ```
 kanban/
 |-- kanban/                  # FastAPI web server, REST API, WebSocket hub, content pipelines
-|   |-- api/v1/              # Versioned API routes (242+ endpoints, 316+ operations, OpenAPI 3.1.0)
+|   |-- api/v1/              # Versioned API routes (275 endpoints, 366 operations, 384 schemas, OpenAPI 3.1.0)
 |   |-- auth/                # Multi-card authentication studio, session management, CSRF
 |   |-- content/             # Canonical Markdown normalizer, Unicode guards, hidden-DOM pruner
 |   |-- realtime/            # Distributed WebSocket hub, connection manager, event router
