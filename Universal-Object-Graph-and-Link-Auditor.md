@@ -104,11 +104,15 @@ Platform administrators can inspect and remediate graph health through administr
 - **Audited Purge:** `POST /api/v1/admin/object-links:purge` accepts `audit_ids` (1 to 200 UUIDs) and mandatory `reason` (10 to 500 characters), returning `purged_count` and emitting immutable `INVALID_OBJECT_LINK_PURGED` events in the hash-chained `activity_records` ledger.
 
 ```bash
-# Run link audit in dry-run mode (read-only verification)
-kanban-ctl audit-links --dry-run
+# Run link audit integrity scan via REST API
+curl -X POST https://kanban.example.com/api/v1/admin/object-links:audit \
+  -H "Authorization: Bearer <ADMIN_TOKEN>"
 
-# Execute clean purge of corrupted links with full audit logging
-kanban-ctl audit-links --purge --reason "Monthly maintenance cycle"
+# Execute audited purge of corrupted links with mandatory reason (>=10 chars)
+curl -X POST https://kanban.example.com/api/v1/admin/object-links:purge \
+  -H "Authorization: Bearer <ADMIN_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"audit_ids": ["0192e4a1-0000-7000-8000-000000000001"], "reason": "Monthly maintenance cycle"}'
 ```
 
 All purged links are written to the immutable `audit_ledger` with the operator ID, timestamp, and the exact violation class, ensuring forensic traceability.
@@ -145,11 +149,12 @@ sequenceDiagram
 
 ![Invalid Object Link Auditor Studio](images/46-admin-link-auditor.png)
 
-### 1. Six-Class Breakdown Cards
-The top of the studio displays real-time counts across the 6 anomaly classes:
+### 1. Seven-Class Breakdown Cards
+The top of the studio displays real-time counts across the 7 anomaly classes:
 - **Dangling Source:** Source entity does not exist in the universal object graph.
 - **Dangling Target:** Target entity does not exist or has been permanently removed.
 - **Soft-Deleted Endpoint:** Endpoint entity is marked soft-deleted while link remains active.
+- **Archived Policy Violation:** Link connects an active entity to an archived entity in violation of project archiving policy.
 - **Cross-Workspace Leak:** Link crosses workspace boundaries without multi-tenant grant.
 - **Type Matrix Violation:** Link connects object kinds prohibited by the universal type matrix.
 - **Permission Severed:** Access boundary severed between linked entities.

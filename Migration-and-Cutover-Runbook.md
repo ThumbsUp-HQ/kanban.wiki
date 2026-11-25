@@ -12,13 +12,13 @@ Organizations seeking to escape SaaS paywalls, Jira seat taxes, and single-vendo
 
 ```mermaid
 flowchart TD
-    P1["Phase 1: Pre-Cutover Readiness & Schema Alignment<br/>- Deploy target stack, configure Multi-Card Auth<br/>- Run healthchecks and verify checksums"]
-    P2["Phase 2: Read-Only Freeze of Source Platform<br/>- Place legacy tracker in maintenance mode<br/>- Capture baseline snapshot"]
-    P3["Phase 3: Extraction & Markdown Normalization<br/>- Ingest JSON/XML export<br/>- Run Unicode Surrogate & Paste-Jacking pipeline"]
-    P4["Phase 4: Universal Object Graph Hydration & Linking<br/>- Populate UOG spine & typed object_links<br/>- Generate redirect aliases"]
-    P5["Phase 5: Six Non-Bypassable Verification Gates<br/>- Entity counts, Link Auditor, Markdown fidelity,<br/>ACL parity, MCP health, SLA latency"]
-    P6["Phase 6: DNS Cutover & Traffic Switch<br/>- Point domain to 👍kanban Caddy ingress"]
-    P7["Phase 7: Post-Cutover Monitoring & Rollback Window<br/>- 7-day read-only fallback window"]
+    P1["Phase 1: Pre-Cutover Readiness - Deploy target stack, configure Multi-Card Auth, verify migrations"]
+    P2["Phase 2: Read-Only Freeze of Source Platform - Place legacy tracker in maintenance mode and capture snapshot"]
+    P3["Phase 3: Extraction & Markdown Normalization - Ingest export, run surrogate guard and paste-jacking pruner"]
+    P4["Phase 4: Universal Object Graph Hydration & Linking - Populate UOG spine, register aliases, establish links"]
+    P5["Phase 5: Six Non-Bypassable Verification Gates - Entity parity, Link Auditor, Markdown, ACLs, MCP, SLAs"]
+    P6["Phase 6: DNS Cutover & Traffic Switch - Point domain to 👍kanban Caddy ingress"]
+    P7["Phase 7: Post-Cutover Monitoring & Rollback Window - 7-day read-only fallback window"]
 
     P1 --> P2
     P2 --> P3
@@ -33,7 +33,7 @@ flowchart TD
 ### Phase 1: Pre-Cutover Readiness and Schema Alignment
 - Deploy target 👍kanban production stack using `thumbs-up-kanban:latest` or 5-network Compose.
 - Configure Multi-Card Authentication cards to match source identity providers (OIDC, SAML, LDAP, Passkeys).
-- Run migration pre-flight checks: `uv run kanban-ctl cutover verify` and verify source export snapshot checksums (`sha256sum -c manifest.sha256`).
+- Run migration pre-flight checks: `uv run kanban-ctl db check-migrations` and verify source export snapshot checksums (`sha256sum -c manifest.sha256`).
 
 ### Phase 2: Read-Only Freeze of Source Platform
 - Place the legacy tracker instance into read-only maintenance mode.
@@ -57,11 +57,11 @@ Before DNS can be redirected, the migration must pass all 6 automated verificati
 
 ```mermaid
 flowchart LR
-    Gate1["Gate 1<br/>Entity Parity"] --> Gate2["Gate 2<br/>Link Auditor"]
-    Gate2 --> Gate3["Gate 3<br/>Markdown Fidelity"]
-    Gate3 --> Gate4["Gate 4<br/>ACL Parity"]
-    Gate4 --> Gate5["Gate 5<br/>MCP Health"]
-    Gate5 --> Gate6["Gate 6<br/>SLA Latency"]
+    Gate1["Gate 1 - Entity Parity"] --> Gate2["Gate 2 - Link Auditor"]
+    Gate2 --> Gate3["Gate 3 - Markdown Fidelity"]
+    Gate3 --> Gate4["Gate 4 - ACL Parity"]
+    Gate4 --> Gate5["Gate 5 - MCP Health"]
+    Gate5 --> Gate6["Gate 6 - SLA Latency"]
     Gate6 --> Cutover["Ready for Live Cutover"]
 ```
 
@@ -91,11 +91,11 @@ To streamline cutover from legacy issue trackers to 👍kanban without authoring
 ```mermaid
 flowchart TD
     subgraph ImportPipeline["Migration Import Studio Pipeline"]
-        Upload["Step 1: Select Source & Input Bundle<br/>(Plane, Jira, GitHub Issues, Linear, or Portable)"] --> Parse["JSON Schema Validation<br/>Verify projects, states, issues, cycles, modules, comments, members"]
-        Parse --> Metrics["Step 2: Entity Detection & Metrics Cards<br/>Live counts across all 7 entity types"]
-        Metrics --> DryRun["Step 3: Stage 1 Dry-Run Simulation (dry_run=true)<br/>Idempotency checks, state mapping preview, conflict detection"]
-        DryRun --> Live["Step 4: Execute Live Migration (dry_run=false)<br/>Atomic PostgreSQL transaction (kanban_migrator)"]
-        Live --> Verify["Step 5: Post-Import Integrity Audit<br/>Run Invalid Object Link Auditor on imported graph"]
+        Upload["Step 1: Select Source & Input Bundle (Plane, Jira, GitHub Issues, Linear, or Portable)"] --> Parse["JSON Schema Validation - Verify projects, states, issues, cycles, modules, comments, members"]
+        Parse --> Metrics["Step 2: Entity Detection & Metrics Cards - Live counts across all 7 entity types"]
+        Metrics --> DryRun["Step 3: Stage 1 Dry-Run Simulation (dry_run=true) - Idempotency checks, state mapping preview, conflict detection"]
+        DryRun --> Live["Step 4: Execute Live Migration (dry_run=false) - Atomic PostgreSQL transaction (kanban_migrator)"]
+        Live --> Verify["Step 5: Post-Import Integrity Audit - Run Invalid Object Link Auditor on imported graph"]
     end
 ```
 
@@ -136,7 +136,7 @@ Follow this operational procedure to perform a clean cutover using the visual st
 4. **Supply User Mapping (Optional):** If user handles differ between the source tracker and 👍kanban, expand the User Mapping section and paste your JSON mapping dictionary.
 5. **Run Stage 1 Dry-Run Simulation:** Click **Stage 1: Preview Dry-Run Diff**. The backend processes the bundle with `dry_run=true` and returns an itemized diff summary detailing entities to be created and any potential conflicts.
 6. **Execute Live Migration:** Once the simulation is verified, click **Stage 2: Execute Live Import**. The backend executes the atomic transaction (`dry_run=false`). A progress indicator tracks hydration progress until completion.
-7. **Verify Post-Import Health:** Switch to `/admin/link-auditor` and click **Run Integrity Scan** to verify zero broken object links. Request a migrated issue using its legacy key in your browser to confirm HTTP 308 redirection to the new canonical URL.
+7. **Verify Post-Import Health:** Switch to `/admin/link-auditor` and click **Run Integrity Scan** to verify zero broken object links. For deep CLI cutover verification against the source export snapshot, execute `kanban-ctl cutover verify --bundle-dir <path_to_export_dir> --workspace <slug> --project <key>`. Request a migrated issue using its legacy key in your browser to confirm HTTP 308 redirection to the new canonical URL.
 
 ---
 

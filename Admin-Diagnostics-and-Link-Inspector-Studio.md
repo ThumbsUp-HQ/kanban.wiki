@@ -87,13 +87,13 @@ The Link Auditor (`POST /api/v1/admin/object-links:audit`) evaluates every link 
 
 ```mermaid
 flowchart TD
-    Scan["Integrity Audit Scan (POST /api/v1/admin/object-links:audit)"] --> C1["1. DANGLING_SOURCE<br/>Source object UUID missing from PostgreSQL"]
-    Scan --> C2["2. DANGLING_TARGET<br/>Target object UUID missing from PostgreSQL"]
-    Scan --> C3["3. SOFT_DELETED_ENDPOINT<br/>Endpoint object soft-deleted past retention window"]
-    Scan --> C4["4. ARCHIVED_POLICY_VIOLATION<br/>Link between active and archived entities violating policy"]
-    Scan --> C5["5. TYPE_MATRIX_VIOLATION<br/>Link kind forbidden between endpoint object types"]
-    Scan --> C6["6. CROSS_WORKSPACE_LEAK<br/>Cross-workspace link violating multi-tenant boundary"]
-    Scan --> C7["7. PERMISSION_SEVERED<br/>Principal lacks access across endpoint boundary"]
+    Scan["Integrity Audit Scan (POST /api/v1/admin/object-links:audit)"] --> C1["1. DANGLING_SOURCE - Source object UUID missing from PostgreSQL"]
+    Scan --> C2["2. DANGLING_TARGET - Target object UUID missing from PostgreSQL"]
+    Scan --> C3["3. SOFT_DELETED_ENDPOINT - Endpoint object soft-deleted past retention window"]
+    Scan --> C4["4. ARCHIVED_POLICY_VIOLATION - Link between active and archived entities violating policy"]
+    Scan --> C5["5. TYPE_MATRIX_VIOLATION - Link kind forbidden between endpoint object types"]
+    Scan --> C6["6. CROSS_WORKSPACE_LEAK - Cross-workspace link violating multi-tenant boundary"]
+    Scan --> C7["7. PERMISSION_SEVERED - Principal lacks access across endpoint boundary"]
 ```
 
 1. **`DANGLING_SOURCE`:** The link record specifies a `source_id` entity that no longer exists in the universal objects spine.

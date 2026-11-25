@@ -171,7 +171,7 @@ sequenceDiagram
 
 For exporting portable, human-readable workspace archives between distinct 👍kanban installations:
 
-1. **Export Procedure:** In `/admin/imports` under the **Portable Workspace Export** section (or via `POST /api/v1/admin/exports/portable`), enter the target workspace slug, toggle **Scrub Secrets** (`scrub: true`) if sensitive tokens should be redacted from text and markdown fields, and click **Download Portable Workspace Bundle**.
+1. **Export Procedure:** In `/admin/imports` under the **Portable Workspace Export** section (or via `POST /api/v1/admin/exports/portable`), enter the target workspace slug, toggle **Scrub secrets and sensitive tokens from markdown** (`scrub: true`) if sensitive tokens should be redacted from text and markdown fields, and click **Download Portable Bundle (.tar.gz)**.
 2. **Bundle Contents:**
    - `entities.jsonl`: Universal spine of issues, stickies, docs, cycles, and modules.
    - `docs/`: Canonical Markdown documents with intact folder hierarchies.

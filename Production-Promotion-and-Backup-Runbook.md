@@ -14,11 +14,11 @@ Moving from a single-container standalone instance (`docker run -d -p 8080:8080 
 
 ```mermaid
 flowchart TD
-    S1["Step 1: Drain Active Traffic<br/>Graceful container stop / maintenance mode<br/>Halt requests and flush WAL"]
-    S2["Step 2: Export Production Compose Bundle<br/>GET /api/v1/admin/standalone/compose-export<br/>Generate 5-network compose and scrubbed .env"]
-    S3["Step 3: Transfer PostgreSQL Data Volume<br/>Copy /var/lib/kanban/data to production volume<br/>Hardware-level data preservation"]
-    S4["Step 4: Launch Production Stack<br/>docker compose -f deploy/prod/docker-compose.yml up -d<br/>Compartmentalized 5-network isolation"]
-    S5["Step 5: Post-Promotion Verification<br/>kanban-ctl cutover verify<br/>Verify 100% integrity"]
+    S1["Step 1: Drain Active Traffic - Graceful container stop / maintenance mode - Halt requests and flush WAL"]
+    S2["Step 2: Export Production Compose Bundle - GET /api/v1/admin/standalone/compose-export - Generate 5-network compose and scrubbed .env"]
+    S3["Step 3: Transfer PostgreSQL Data Volume - Copy /var/lib/kanban/data to production volume - Hardware-level data preservation"]
+    S4["Step 4: Launch Production Stack - docker compose -f deploy/prod/docker-compose.yml up -d - Compartmentalized 5-network isolation"]
+    S5["Step 5: Post-Promotion Verification - Check container health and migrations - Verify 100% integrity"]
 
     S1 --> S2
     S2 --> S3
@@ -46,16 +46,16 @@ The generated production `docker-compose.yml` divides services across five stric
 ```mermaid
 flowchart LR
     subgraph DirectStream["Direct Download (KBKP Streaming)"]
-        K1["POST /api/v1/admin/standalone/backups/download<br/>Streaming AES-256-GCM Envelope"] --> K2["Direct Client Browser Download<br/>kanban-backup.kbbak (KBKP 34-byte header)"]
+        K1["POST /api/v1/admin/standalone/backup - Streaming AES-256-GCM Envelope"] --> K2["Direct Client Browser Download - kanban-backup.kbbak (KBKP 34-byte header)"]
     end
 
     subgraph ServerSnapshot["Automated Snapshots (KBBAK1 Archive)"]
-        B1["POST /api/v1/admin/standalone/backups/run-now<br/>Fixed-op daemon (.kb_ops.sock)"] --> B2["Stored in /var/lib/kanban/data/backups<br/>kanban-backup-TIMESTAMP.kbbak (KBBAK1)"]
+        B1["POST /api/v1/admin/standalone/backups/run-now - Fixed-op daemon (.kb_ops.sock)"] --> B2["Stored in /var/lib/kanban/data/backups - kanban-backup-TIMESTAMP.kbbak (KBBAK1)"]
     end
 ```
 
 ### 1. Streaming Direct Download (`KBKP` Format)
-- **Endpoint:** `POST /api/v1/admin/standalone/backups/download`
+- **Endpoint:** `POST /api/v1/admin/standalone/backup`
 - **Mechanism:** Streams an AES-256-GCM encrypted payload directly to the operator's web browser without buffering the full archive on server disk.
 - **Envelope Header:** 34-byte binary header: `KBKP` (4 bytes magic) + `version` (`1`, 1 byte) + `kdf_mode` (`1`=PBKDF2-HMAC-SHA256 600,000 iterations, `2`=HKDF-SHA256, 1 byte) + `salt` (16 bytes) + `nonce` (12 bytes), followed by the AES-256-GCM ciphertext stream of raw `pg_dump --format=custom` bytes terminated with a 16-byte authentication tag.
 - **Passphrase Contract:** Derived via PBKDF2-HMAC-SHA256 with 600,000 iterations. Passphrases must be at least 16 characters in length.
@@ -75,7 +75,7 @@ flowchart LR
 The Standalone Status and Backups Studio is mounted at `/admin/standalone` (and through the Administration navigation under Deployment & Backups). It provides three tabs:
 
 1. **Storage & Capabilities Health:** Inspects runtime deployment mode, disk mount points, total database size, WAL generation rate, and container cgroup memory/CPU limits.
-2. **Backups, Auto-Backup & Restore:** Triggers manual encrypted backups, schedules automated recurring snapshots, inspects historical server backups, and manages 2-stage restores.
+2. **Backup, Auto-Backup & Restore:** Triggers manual encrypted backups, schedules automated recurring snapshots, inspects historical server backups, and manages 2-stage restores.
 3. **Docker Compose Export:** Generates the production 5-network `docker-compose.yml` and secret-scrubbed `.env.example` file.
 
 ![Standalone Status Studio - Desktop Dark](images/slice4-standalone-1440x900-dark.png)
@@ -92,12 +92,12 @@ The Standalone Status and Backups Studio is mounted at `/admin/standalone` (and 
    Controls the number of automated snapshot files retained on disk (range `1` to `90`, default `7`). The snapshot purger automatically deletes older archives while preserving the newest snapshots.
 
 4. **Confirmation Overwrite (`confirm_overwrite`):**
-   Mandatory safety string required for destructive database restores (`POST /api/v1/admin/standalone/backups/restore`). Must be set to the exact string `"RESTORE"`. Submissions with missing or incorrect confirmation strings are rejected with HTTP 422 before any database teardown begins.
+   Mandatory safety string required for destructive database restores (`POST /api/v1/admin/standalone/restore`). Must be set to the exact string `"RESTORE"`. Submissions with missing or incorrect confirmation strings are rejected with HTTP 422 before any database teardown begins.
 
 ![Visual Backup and Disaster Recovery Studio Modal](images/57-standalone-backup-restore-modal.png)
 
 5. **Tamper Verification Gate:**
-   Prior to applying any restore, the backend executes `POST /api/v1/admin/standalone/backups/verify`. If even a single bit of ciphertext has been modified or corrupted, the GCM authentication tag verification fails and the operation halts with HTTP 422.
+   Prior to applying any restore, the backend executes `POST /api/v1/admin/standalone/backup/verify`. If even a single bit of ciphertext has been modified or corrupted, the GCM authentication tag verification fails and the operation halts with HTTP 422.
 
 ![Standalone Status Studio - Tablet Landscape](images/slice4-standalone-1024x768-tablet-landscape.png)
 ![Standalone Status Studio - Tablet Portrait](images/slice4-standalone-768x1024-tablet-portrait.png)
@@ -109,20 +109,20 @@ The Standalone Status and Backups Studio is mounted at `/admin/standalone` (and 
 ### Runbook 1: Creating an Encrypted Backup Snapshot
 
 1. Navigate to `/admin/standalone` and open the **Backup, Auto-Backup & Restore** tab.
-2. Under **Manual Encrypted Backup**, enter an encryption passphrase meeting the 16-character minimum requirement.
-3. Click **Download Encrypted Backup (.kbbak)**. The server streams the encrypted `KBKP` archive directly to your browser.
+2. Under **Manual Encrypted Backup (.kbbak)**, enter an encryption passphrase meeting the 16-character minimum requirement.
+3. Click **Download Encrypted Backup (.kbbak)**. The server streams the encrypted `KBKP` archive directly to your browser via `POST /api/v1/admin/standalone/backup`.
 4. Alternatively, click **Run Backup Now** to invoke the background daemon. The new snapshot appears in the Server Snapshots table with its exact byte size and timestamp.
 
 ### Runbook 2: Restoring from an Encrypted Backup Archive
 
 Restoring a database snapshot completely replaces existing database state with the archive contents. Follow this two-stage procedure:
 
-1. In `/admin/standalone`, scroll to **Restore Database Snapshot**.
+1. In `/admin/standalone`, scroll to **Restore Database (2-Stage Verification)**.
 2. Select an existing server snapshot from the dropdown, or upload a local `.kbbak` archive file.
 3. Enter the exact passphrase used when creating the backup.
-4. Click **Step 1: Verify Backup Archive**. The backend validates the GCM authentication tag and verifies internal component checksums without touching the database.
+4. Click **Step 1: Verify Backup Archive**. The backend validates the GCM authentication tag via `POST /api/v1/admin/standalone/backup/verify` and verifies internal component checksums without touching the database.
 5. In the confirmation input box, type the uppercase confirmation phrase `RESTORE`.
-6. Click **Step 2: Restore Database**. The backend enters single-user maintenance mode, terminates existing sessions, restores all tables and sequences, re-establishes RLS policies, and reconnects the application.
+6. Click **Step 2: Restore Database**. The backend executes `POST /api/v1/admin/standalone/restore`, enters single-user maintenance mode, terminates existing sessions, restores all tables and sequences, re-establishes RLS policies, and reconnects the application.
 
 ```mermaid
 sequenceDiagram
@@ -146,11 +146,11 @@ sequenceDiagram
 ### Runbook 3: Promoting Standalone to Production Multi-Container Compose
 
 1. In `/admin/standalone`, switch to the **Docker Compose Export** tab.
-2. Click **Download Production Compose Bundle**. The browser downloads an archive containing `docker-compose.yml`, `Caddyfile`, and `.env.example`.
-3. Extract the bundle on your production host:
+2. In the UI, click **Download docker-compose.yml** and click **Copy .env.example** (or use the CLI command `kanban-ctl promote export-compose --out-dir /opt/kanban-prod --domain kanban.example.com` to generate `docker-compose.yml`, `Caddyfile`, and `.env.production`).
+3. Set up the target directory on your production host:
    ```bash
    mkdir -p /opt/kanban-prod && cd /opt/kanban-prod
-   tar -xzf ~/Downloads/kanban-compose-export.tar.gz
+   # Place docker-compose.yml, Caddyfile, and .env here
    ```
 4. Copy your standalone PostgreSQL data volume:
    ```bash
@@ -161,10 +161,11 @@ sequenceDiagram
    ```bash
    docker compose up -d
    ```
-7. Verify container status and network compartmentalization:
+7. Verify container status, migration state, and system health:
    ```bash
    docker compose ps
-   docker compose exec app kanban-ctl cutover verify
+   curl -sf http://localhost:8080/api/v1/system/status
+   docker compose exec app kanban-ctl db check-migrations
    ```
 
 ![Standalone Status Studio - Mobile Portrait](images/slice4-standalone-390x844-mobile-portrait.png)
