@@ -1,21 +1,21 @@
-# [Guide] Production Promotion and Backup Runbook
+# [Guide] Production Promotion and Encrypted Backup Runbook
 
 ## Overview
 
-Teams frequently evaluate software in a standalone environment before promoting it to a production cluster. In conventional ticketing platforms, moving from a single test container to a hardened multi-container architecture requires painful manual database migrations, re-uploading media assets, and rebuilding configuration.
+Teams frequently evaluate software in a lightweight standalone environment before promoting it to a hardened production cluster. In conventional ticketing platforms, moving from a single test container to a production architecture requires painful manual database migrations, re-uploading media assets, and rebuilding configurations from scratch.
 
-👍kanban provides a streamlined, reliable **Production Promotion and Encrypted Backup Architecture** (`docs/PROMOTION_AND_BACKUP.md`). With standardized tools, administrators can promote standalone deployments or execute disaster recovery with minimal downtime.
+👍kanban provides a streamlined, reliable **Production Promotion and Encrypted Backup Architecture** (`docs/PROMOTION_AND_BACKUP.md`). With standardized tools and privilege-separated daemons, administrators can promote standalone deployments or execute disaster recovery with minimal downtime and cryptographic certainty.
 
 ---
 
 ## Standalone to Production Promotion Workflow
 
-Moving from a single-container standalone instance (`docker run`) to the 5-network production stack (`docker compose`) takes five sequential steps:
+Moving from a single-container standalone instance (`docker run -d -p 8080:8080 thumbs-up-kanban:latest`) to the compartmentalized 5-network production stack (`docker compose`) takes five sequential steps:
 
 ```mermaid
 flowchart TD
     S1["Step 1: Drain Active Traffic<br/>kanban-ctl promote --drain --timeout=30s<br/>Halt requests and flush WAL"]
-    S2["Step 2: Export Production Compose Bundle<br/>kanban-ctl promote --export-compose ./deploy/prod/<br/>Generate 5-network compose and config"]
+    S2["Step 2: Export Production Compose Bundle<br/>GET /api/v1/admin/standalone/compose-export<br/>Generate 5-network compose and scrubbed .env"]
     S3["Step 3: Transfer PostgreSQL Data Volume<br/>Copy /var/lib/kanban/data to production volume<br/>Hardware-level data preservation"]
     S4["Step 4: Launch Production Stack<br/>docker compose -f deploy/prod/docker-compose.yml up -d<br/>Compartmentalized 5-network isolation"]
     S5["Step 5: Post-Promotion Verification<br/>kanban-ctl health --full && kanban-ctl audit-links<br/>Verify 100% integrity"]
@@ -26,132 +26,142 @@ flowchart TD
     S4 --> S5
 ```
 
-![Standalone to Production Compose Export Modal](images/27-standalone-compose-export.png)
+![Standalone Status and Backups Studio - Desktop Light](images/slice4-standalone-1440x900-light.png)
 
-### Detailed Execution Steps
+### The 5 Isolated Production Networks
 
-#### Step 1: Drain Active Traffic
-Halt incoming requests and flush PostgreSQL Write-Ahead Logs (WAL):
-```bash
-docker exec -it thumbs-up-kanban kanban-ctl promote --drain --timeout=30s
-```
-
-#### Step 2: Export Production Configuration
-Generate the hardened 5-network `docker-compose.yml` and environment templates from the running instance:
-```bash
-docker exec -it thumbs-up-kanban kanban-ctl promote --export-compose /tmp/deploy/
-docker cp thumbs-up-kanban:/tmp/deploy ./deploy-prod
-```
-
-#### Step 3: Transfer Persistent Volumes
-Copy the internal database directory to the dedicated production storage volume:
-```bash
-docker volume create kanban_postgres_prod_data
-docker run --rm \
-  -v kanban_data:/from:ro \
-  -v kanban_postgres_prod_data:/to \
-  alpine cp -a /from/. /to/
-```
-
-#### Step 4: Launch Production Stack
-Start the compartmentalized multi-container cluster:
-```bash
-cd deploy-prod
-docker compose up -d
-```
-
-#### Step 5: Post-Promotion Verification
-Confirm service availability and object graph integrity:
-```bash
-docker compose exec app kanban-ctl health --full
-docker compose exec app kanban-ctl audit-links --dry-run
-```
+The generated production `docker-compose.yml` divides services across five strictly isolated Docker bridge networks:
+1. **`edge_net`:** Connects the Caddy TLS ingress proxy to the external network and routes HTTPS traffic into the web/API service. No database or Redis containers attach to `edge_net`.
+2. **`app_net`:** Connects the FastAPI backend service to the web client, internal caches, and the outbox event relay.
+3. **`data_net`:** Restricted network connecting the backend service strictly to PostgreSQL 16 and Redis. Containers on `edge_net` or `sandbox_net` have zero network route to `data_net`.
+4. **`sandbox_net`:** Air-gapped network for untrusted custom field scripts and Wasmtime runners, blocking all external egress.
+5. **`egress_llm_net`:** Egress-only network allowing AI provider connections (OpenAI, Gemini, Ollama) and mTLS runner heartbeats on port 8444 while preventing inbound lateral movement.
 
 ---
 
-## Encrypted KBBAK1 Backup Archive Format
+## Encrypted Backup Formats: KBKP Streaming vs KBBAK1 Snapshots
 
-👍kanban implements a unified backup format named **KBBAK1**. Rather than taking unencrypted raw SQL dumps, KBBAK1 produces an encrypted, tamper-evident bundle:
+👍kanban implements dual encrypted backup engines engineered for distinct operational scenarios:
 
 ```mermaid
 flowchart LR
-    subgraph Contents["KBBAK1 Archive Members"]
-        M["manifest.json<br/>(SHA-256 Checksums, Versions)"]
-        D["database.sql.gz<br/>(Complete PostgreSQL Dump)"]
-        O["object_graph.jsonl<br/>(Universal Spine & Links)"]
-        A["media/<br/>(Attachments & Visual Assets)"]
+    subgraph DirectStream["Direct Download (KBKP Streaming)"]
+        K1["POST /api/v1/admin/standalone/backup<br/>Streaming AES-256-GCM Envelope"] --> K2["Direct Client Browser Download<br/>kanban-backup.kbbak (KBKP header)"]
     end
 
-    subgraph Crypto["Cryptographic Envelope"]
-        KDF["PBKDF2 KDF<br/>(600,000 Iterations)"]
-        AES["AES-256-GCM<br/>Ciphertext Stream"]
+    subgraph ServerSnapshot["Automated Snapshots (KBBAK1 Archive)"]
+        B1["POST /api/v1/admin/standalone/backups/run-now<br/>Fixed-op daemon (.kb_ops.sock)"] --> B2["Stored in /var/lib/kanban/backups<br/>kanban-backup-TIMESTAMP.kbbak (KBBAK1)"]
     end
-
-    Contents --> KDF
-    KDF --> AES
-    AES --> Bundle[".kbbak1 Encrypted Bundle"]
 ```
 
-### KBBAK1 Archive Structure
-- **`manifest.json`:** Contains platform version, schema migration hash, tenant IDs, and SHA-256 checksums of all internal components.
-- **`database.sql.gz`:** Complete PostgreSQL cluster dump including all schemas, RLS policies, and extensions.
-- **`object_graph.jsonl`:** Portable Universal Object Graph spine and typed links export for cross-version reconciliation.
-- **`media/`:** Uploaded attachments, document assets, and user avatars.
+### 1. Streaming Direct Download (`KBKP` Format)
+- **Endpoint:** `POST /api/v1/admin/standalone/backup`
+- **Mechanism:** Streams an AES-256-GCM encrypted payload directly to the operator's web browser without buffering the full archive on server disk.
+- **Envelope Header:** Prefixed with 4-byte magic bytes `KBKP`, followed by a 16-byte cryptographic salt, a 12-byte GCM initialization vector (IV), and the ciphertext stream terminated with a 16-byte authentication tag.
+- **Passphrase Contract:** Derived via PBKDF2-HMAC-SHA256 with 600,000 iterations. Passphrases must be at least 16 characters in length. The passphrase exists ephemerally in memory and is actively scrubbed via `zeroize`.
 
-### Cryptographic Envelope
-The entire tarball is encrypted using AES-256-GCM. The encryption key is derived from the administrative backup secret (`BACKUP_KEY`) using PBKDF2 with 600,000 iterations:
-```bash
-# Create an encrypted backup archive
-kanban-ctl backup create \
-  --encrypt \
-  --output /var/backups/kanban-$(date +%Y%m%d-%H%M%S).kbbak1
-```
+### 2. Server-Side Automated Snapshots (`KBBAK1` Format)
+- **Endpoint:** `POST /api/v1/admin/standalone/backups/run-now`
+- **Daemon Privilege Separation:** Managed by a dedicated, root-privileged local daemon communicating strictly over UNIX domain socket `/var/lib/kanban/.kb_ops.sock`. The web application process running as non-root user `kanban_app` cannot directly invoke shell scripts or bypass database controls; it issues fixed-operation IPC commands to `.kb_ops.sock`.
+- **Storage Location:** Saved in `/var/lib/kanban/backups` with ISO-8601 timestamps (e.g. `kanban-backup-20261125T144207Z.kbbak`).
+- **Archive Structure:** Tar archive prefixed with magic header `KBBAK1`, bundling `manifest.json` (SHA-256 component hashes), `database.sql.gz` (complete PostgreSQL dump), `object_graph.jsonl` (universal spine and links), and `media/` (binary assets).
 
-![System Settings and Environment Configuration](images/26-system-settings.png)
+![Standalone Backups and Snapshot History](images/slice4-standalone-backups-snapshot-history.png)
 
 ---
 
-## Visual Backup and Disaster Recovery Studio (`/admin/standalone`)
+## Visual Backup & Promotion Studio (`/admin/standalone`)
 
-In addition to CLI automation, administrators managing standalone and hybrid deployments can trigger backups, configure schedules, and execute disaster recovery through the visual studio at `/admin/standalone`.
+The Standalone Status and Backups Studio is mounted at `/admin/standalone` (and through the Administration navigation under Deployment & Backups). It provides three tabs:
+
+1. **Storage & Capabilities Health:** Inspects runtime deployment mode, disk mount points, total database size, WAL generation rate, and container cgroup memory/CPU limits.
+2. **Backups, Auto-Backup & Restore:** Triggers manual encrypted backups, schedules automated recurring snapshots, inspects historical server backups, and manages 2-stage restores.
+3. **Docker Compose Export:** Generates the production 5-network `docker-compose.yml` and secret-scrubbed `.env.example` file.
+
+![Standalone Status Studio - Desktop Dark](images/slice4-standalone-1440x900-dark.png)
+
+### Studio Controls & Backend Setting Reference
+
+1. **Passphrase Input (`passphrase`):**
+   Client-supplied encryption passphrase (minimum 16 characters). Used for client-side key derivation on direct downloads and for unlocking backup archives during restore. Never stored in PostgreSQL or logged.
+
+2. **Automated Backup Schedule (`enabled`, `interval_hours`):**
+   Configures periodic automated snapshots. Options for `interval_hours` include `6`, `12`, `24`, and `48` hours. Snapshots are created by the `.kb_ops.sock` background daemon.
+
+3. **Retention Policy (`retention_count`):**
+   Controls the number of automated snapshot files retained on disk (options range from `3` to `30`, default `7`). The snapshot purger automatically deletes older archives while preserving the newest snapshots.
+
+4. **Confirmation Overwrite (`confirm_overwrite`):**
+   Mandatory safety string required for destructive database restores (`POST /api/v1/admin/standalone/restore`). Must be set to the exact string `"RESTORE"`. Submissions with missing or incorrect confirmation strings are rejected with HTTP 422 before any database teardown begins.
+
+5. **Tamper Verification Gate:**
+   Prior to applying any restore, the backend executes `POST /api/v1/admin/standalone/backup/verify`. If even a single bit of ciphertext has been modified or corrupted, the GCM authentication tag verification fails and the operation halts with HTTP 422.
+
+![Standalone Status Studio - Tablet Landscape](images/slice4-standalone-1024x768-tablet-landscape.png)
+
+---
+
+## Step-by-Step Operator Runbooks
+
+### Runbook 1: Creating an Encrypted Backup Snapshot
+
+1. Navigate to `/admin/standalone` and open the **Backups** tab.
+2. Under **Manual Encrypted Backup**, enter an encryption passphrase meeting the 16-character minimum requirement.
+3. Click **Download Backup (.kbbak)**. The server streams the encrypted `KBKP` archive directly to your browser.
+4. Alternatively, click **Create Server Snapshot Now** to invoke the background daemon. The new snapshot appears in the Server Snapshots table with its exact byte size and timestamp.
+
+### Runbook 2: Restoring from an Encrypted Backup Archive
+
+Restoring a database snapshot completely replaces existing database state with the archive contents. Follow this two-stage procedure:
+
+1. In `/admin/standalone`, scroll to **Restore Database Snapshot**.
+2. Select an existing server snapshot from the dropdown, or upload a local `.kbbak` archive file.
+3. Enter the exact passphrase used when creating the backup.
+4. Click **Verify Archive Integrity**. The backend validates the GCM authentication tag and verifies internal component checksums without touching the database.
+5. In the confirmation input box, type the uppercase confirmation phrase `RESTORE`.
+6. Click **Execute Destructive Restore**. The backend enters single-user maintenance mode, terminates existing sessions, restores all tables and sequences, re-establishes RLS policies, and reconnects the application.
 
 ```mermaid
-flowchart TD
-    subgraph StandaloneStudio["System Storage, Backups & Deployment Studio"]
-        Tab1["Storage & Capabilities Health<br/>Disk usage, DB size, WAL status"]
-        Tab2["Backup, Auto-Backup & Restore<br/>Manual Encrypted (.kbbak), Schedules, 2-Stage Restore"]
-        Tab3["Docker Compose Export<br/>Hardened multi-container production bundle"]
-    end
+sequenceDiagram
+    participant Admin as Administrator UI
+    participant API as FastAPI Backend (/api/v1/admin/standalone/*)
+    participant Ops as Ops Daemon (/var/lib/kanban/.kb_ops.sock)
+    participant DB as PostgreSQL 16 (kanban)
+
+    Admin->>API: POST /restore (archive, passphrase, confirm_overwrite="RESTORE")
+    API->>API: Validate confirm_overwrite == "RESTORE" (422 if mismatched)
+    API->>API: Derive AES-256 key via PBKDF2 (600,000 rounds)
+    API->>API: Verify AES-256-GCM auth tag (422 if tampered/wrong passphrase)
+    API->>Ops: IPC RESTORE_SNAPSHOT(temp_archive_path)
+    Ops->>DB: Terminate connections & drop/re-create tables
+    Ops->>DB: Ingest database.sql.gz & restore sequences
+    Ops->>DB: Execute audit-rls (assert FORCE RLS on all tables)
+    Ops-->>API: Restore completed (100 tables restored)
+    API-->>Admin: HTTP 200 OK (Restore Successful)
 ```
 
-![Visual Backup and Disaster Recovery Studio](images/57-standalone-backup-restore-modal.png)
+### Runbook 3: Promoting Standalone to Production Multi-Container Compose
 
-### Studio Features:
-1. **Manual Encrypted Backup (`.kbbak`):** Enter a client-side passphrase (minimum 16 characters) to generate and download an AES-256-GCM encrypted snapshot directly to the operator's machine. The passphrase is never stored on the server.
-2. **Automated Scheduled Backups:** Enable periodic automated backups with customizable backup intervals (e.g. every 24 hours) and snapshot retention windows (e.g. keep latest 7 snapshots).
-3. **Existing Server Snapshots List:** Browse, inspect file sizes, creation timestamps, and download historical server snapshots with a single click.
-4. **Two-Stage Database Restore:** Restoring a database snapshot requires two-stage verification: Step 1 verifies cryptographic archive integrity without touching the database; Step 2 requires explicit typed confirmation before applying the restore.
+1. In `/admin/standalone`, switch to the **Docker Compose Export** tab.
+2. Click **Download Production Compose Bundle**. The browser downloads a `.zip` or `.tar.gz` archive containing `docker-compose.yml`, `Caddyfile`, and `.env.example`.
+3. Extract the bundle on your production host:
+   ```bash
+   mkdir -p /opt/kanban-prod && cd /opt/kanban-prod
+   unzip ~/Downloads/kanban-compose-export.zip
+   ```
+4. Copy your standalone PostgreSQL data volume:
+   ```bash
+   docker run --rm -v kanban_data:/from:ro -v kanban_prod_pgdata:/to alpine cp -a /from/. /to/
+   ```
+5. Review `.env.example`, populate production domain names and TLS certificates, and rename to `.env`.
+6. Start the production stack:
+   ```bash
+   docker compose up -d
+   ```
+7. Verify container status and network compartmentalization:
+   ```bash
+   docker compose ps
+   docker compose exec app kanban-ctl health --full
+   ```
 
----
-
-## Disaster Recovery and Restoration
-
-Restoring a cluster from an encrypted backup archive is completely automated.
-
-```bash
-# Step 1: Validate archive integrity without restoring
-kanban-ctl backup verify --input /var/backups/kanban-snapshot.kbbak1
-
-# Step 2: Execute full disaster recovery restoration
-kanban-ctl backup restore \
-  --input /var/backups/kanban-snapshot.kbbak1 \
-  --decrypt \
-  --confirm-overwrite
-```
-
-### Post-Restore Automated Verification
-Following database restoration:
-1. All database sequences are automatically synchronized.
-2. The **Invalid Object Link Auditor** executes immediately to verify referential integrity.
-3. RLS policies are audited to confirm that `kanban_app` lacks bypass permissions.
-4. Active WebSocket sessions are broadcast a reconnect signal.
+![Standalone Status Studio - Mobile Portrait](images/slice4-standalone-390x844-mobile-portrait.png)

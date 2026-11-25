@@ -1,64 +1,79 @@
 # [Guide] End-to-End Multi-Source Migration, Key Alias Redirects, and Cross-Project Merge Guide
 
-Comprehensive operator and engineering guide for multi-source migration from Jira, GitHub Issues, Linear, and Plane-DB, legacy issue key alias redirection, cross-project merge mode, and canonical CSV import/export governance.
+Comprehensive operator and engineering guide for multi-source migration from Jira, GitHub Issues, Linear, and Plane, legacy issue key alias redirection, cross-project merge mode, and canonical portable workspace bundle governance.
 
 ---
 
 ## 1. Overview and Lossless Migration Philosophy
 
-Migrating issue tracking infrastructure between legacy platforms often introduces severe data loss: rich-text formatting degrades into corrupted markup, custom field hierarchies fracture, media attachments break into dead hyperlinks, and historical issue keys (`JIRA-101`, `PROJ-42`, `GH-89`) vanish, destroying institutional knowledge and broken permalinks across pull requests and documentation.
+Migrating issue tracking infrastructure between legacy platforms often introduces severe data loss: rich-text formatting degrades into corrupted markup, custom field hierarchies fracture, media attachments break into dead hyperlinks, and historical issue keys (`JIRA-101`, `PROJ-42`, `GH-89`, `ENG-42`) vanish, destroying institutional knowledge and breaking permalinks across pull requests, git commits, and documentation.
 
 👍kanban resolves these challenges through an end-to-end, multi-source migration pipeline engineered under three core principles:
-1. **Canonical Markdown Normalization:** Ingests proprietary document trees (such as Atlassian Document Format or raw HTML) and converts them into standardized, sanitized UTF-8 Markdown with strict UTF-16 lone surrogate rejection.
-2. **Deterministic Key Alias Routing (`IssueKeyAlias`):** Retains every historical issue key from upstream systems in a dedicated alias catalog, providing automatic HTTP 301/308 redirection across REST API and web interfaces.
-3. **Lossless Media Attachment Streaming:** Streams binary assets directly from legacy object stores (e.g. MinIO or S3) through HMAC-signed media shields, preventing SSRF attacks and broken image references.
+1. **Canonical Markdown Normalization:** Ingests proprietary document trees (such as Atlassian Document Format or raw HTML) and converts them into standardized, sanitized UTF-8 Markdown with strict UTF-16 lone surrogate rejection (`0xD800 <= ord(c) <= 0xDFFF`).
+2. **Deterministic Key Alias Routing (`IssueKeyAlias`):** Retains every historical issue key from upstream systems in a dedicated alias catalog, providing automatic HTTP 308 permanent redirection across REST API and web interfaces.
+3. **Lossless Media Attachment Streaming:** Streams binary assets directly from legacy object stores through HMAC-signed media shields, preventing SSRF attacks and broken image references.
 
 ```mermaid
 graph TD
-    Sources["Source Platforms (Jira, GitHub, Linear, Plane-DB, CSV)"] --> Ingestion["Streaming Ingestion & Sanitization Engine"]
+    Sources["Source Platforms (Plane, Jira, GitHub, Linear, Portable)"] --> Ingestion["Streaming Ingestion & Sanitization Engine"]
     Ingestion --> MarkdownConv["Canonical Markdown Converter (ADF/HTML -> GFM)"]
     Ingestion --> MediaStream["HMAC Media Proxy Attachment Storage"]
-    Ingestion --> AliasRouter["IssueKeyAlias Catalog (301/308 Redirection Engine)"]
+    Ingestion --> AliasRouter["IssueKeyAlias Catalog (308 Redirection Engine)"]
     Ingestion --> RLSInsert["PostgreSQL FORCE RLS Transactional Insertion"]
     RLSInsert --> UniversalGraph["Universal Object Graph (Issues, Stickies, Docs, Links)"]
 ```
 
+![Migration Import Studio Multi-Source Tabs](images/slice4-imports-multi-source-tabs.png)
+
 ---
 
-## 2. Multi-Source Importer Architecture
+## 2. Multi-Source Importer Architecture & Source Options
 
-The migration subsystem in `kanban/importer/` provides modular importers tailored to specific platform export formats:
+The migration subsystem in `kanban/importer/` and `/api/v1/admin/imports` provides modular ingestion drivers tailored to each platform export format:
 
-### Supported Importers and Capability Matrix
+### Supported Importers Capability Matrix
 
 | Source Tracker | Input Format | Converted Entities | Custom Fields & Mapping | Attachment Ingestion |
 | :--- | :--- | :--- | :--- | :--- |
-| **Jira Cloud & Server/DC** | JSON export bundle / REST dump | Issues, Subtasks, Comments, Worklogs, Links | Full ADF/HTML to Markdown conversion, user account mapping | Extracted and routed through HMAC media shield |
-| **GitHub Issues** | Issues JSON export / REST API dump | Issues, Pull Request links, Milestones, Labels | Milestones mapped to Cycles; Labels mapped to ProjectLabels | Downloaded and cryptographically hashed |
+| **Plane Workspaces** | Native JSON export bundle / API dump | Workspaces, Projects, States, Issues, Cycles, Modules, Comments, Members | 1:1 Universal Object Graph restoration | S3/MinIO media streamed through media shield |
+| **Jira Cloud & Server/DC** | JSON export bundle / REST dump | Issues, Subtasks, Comments, Worklogs, Links | Full ADF/HTML to CommonMark conversion, user mapping | Extracted and routed through HMAC media shield |
+| **GitHub Issues** | Issues JSON export / REST API dump | Issues, PR references, Milestones, Labels | Milestones mapped to Cycles; Labels mapped to ProjectLabels | Downloaded and cryptographically hashed |
 | **Linear** | Linear JSON export / CSV archive | Issues, Cycles, Modules, Relations, Triage states | State taxonomy normalization; relations mapped to object_links | Assets fetched with token authorization |
-| **Plane-DB** | PostgreSQL dump + MinIO bucket (`scripts/export_plane_db.py`) | Workspaces, Projects, States, Issues, Docs, Stickies | 1:1 Universal Object Graph restoration | Direct streaming from MinIO S3 bucket |
-| **Canonical CSV** | RFC 4180 CSV / Password-Protected ZIP (AES-256) (`KAN-316`) | 16-column canonical work items | JSON-encoded custom fields; CWE-1236 neutralized | Attachment metadata linked via URLs |
+| **Portable Bundle** | Canonical `.tar.gz` archive (`downloadPortableExport`) | Full workspace spine, entities, docs, pages, stickies | Preserves exact Universal Object Graph schema | Complete asset package with SHA-256 checksums |
 
-### Jira ADF to Canonical Markdown Conversion
+![Migration Import Studio - Desktop Light](images/slice4-imports-1440x900-light.png)
 
-Atlassian Document Format (ADF) stores rich text as deeply nested JSON node trees. The Jira importer traverses these AST nodes, translating them into standard GitHub Flavored Markdown:
-- Nested bullet lists, ordered lists, and task checklists.
-- Code blocks with language syntax tags.
-- Blockquotes, callout panels, and horizontal rules.
-- Table grids with cell alignments.
-- Inline mentions, status tags, and hyperlinks.
+### Setting-by-Setting Technical Reference
 
-Unrecognized node types fall back safely to formatted plain text, preventing pipeline crashes during bulk migrations.
+Each migration operation is configured through specific parameters submitted to `POST /api/v1/admin/imports`:
+
+1. **Source Platform (`source`):**
+   Specifies the parser and normalization rules for the submitted bundle. Options are `plane`, `jira`, `github`, `linear`, and `portable`. Each source handler validates expected JSON schemas, maps native statuses to canonical workflow state categories, and extracts textual fields through safe CommonMark converters.
+
+2. **Target Workspace Slug (`workspace_slug`):**
+   Identifies the target workspace tenant within PostgreSQL. If specified, the importer attaches entities to this existing workspace; if omitted, the workspace declared in the bundle is created or resolved automatically.
+
+3. **Target Project Key (`project_key`):**
+   Identifies the destination project prefix (e.g. `KAN`). All imported issues receive sequential sequence IDs under this project key while recording their upstream keys in `issue_key_aliases`.
+
+4. **Dry-Run Validation Flag (`dry_run`):**
+   Controls transaction execution mode. When set to `true`, the server processes the payload inside a database savepoint, computes entity count diffs, verifies referential links, and returns an `ImportDiffReport` without committing data. When set to `false`, the operation executes inside an atomic database transaction that rolls back completely if any validation error occurs.
+
+5. **User Mapping Specification (`user_map`):**
+   A JSON object providing explicit mappings from source usernames, emails, or account IDs to canonical 👍kanban user accounts. Format: `{"source_username_or_email": "canonical_email_or_handle"}`. Unmapped principals fall back to system defaults.
+
+6. **Preserve State Taxonomy (`preserve_states`):**
+   Boolean flag governing whether source workflow states should be created verbatim or mapped into the destination project's existing Kanban workflow states (`backlog`, `unstarted`, `started`, `completed`, `cancelled`).
 
 ---
 
-## 3. Legacy Key Alias Routing and Permalinks
+## 3. Legacy Key Alias Routing and HTTP 308 Permalinks
 
-To preserve external hyperlinks in pull requests, commit messages, and external tickets, 👍kanban implements persistent key aliasing.
+To preserve external hyperlinks in pull requests, commit messages, Slack threads, and external documentation, 👍kanban implements persistent key aliasing.
 
 ### Schema and Model Architecture
 
-The `issue_key_aliases` table (managed via `database/models/issue_alias.py` and single-head migration `p6_03_multi_source_imports_and_aliases`) records historical keys:
+The `issue_key_aliases` table records historical keys across all imported projects:
 
 ```sql
 CREATE TABLE issue_key_aliases (
@@ -75,7 +90,7 @@ CREATE TABLE issue_key_aliases (
 
 ### HTTP Redirection Flow
 
-When a user or external API client requests an issue using an obsolete key:
+When a user, browser, or external API client requests an issue using an obsolete key:
 1. The resolver queries `issues` by current key (`project.key + '-' + sequence_id`).
 2. If not found, it queries `issue_key_aliases` by `legacy_key` within the caller's authorized workspace.
 3. If an alias match exists, the REST API returns `HTTP 308 Permanent Redirect` with the `Location` header set to `/api/v1/issues/{canonical_key}`.
@@ -91,112 +106,78 @@ sequenceDiagram
     API->>DB: SELECT * FROM issues WHERE key = 'JIRA-101'
     DB-->>API: 0 rows returned
     API->>DB: SELECT canonical_key FROM issue_key_aliases WHERE legacy_key = 'JIRA-101'
-    DB-->>API: 1 row returned ('KAN-42')
-    API-->>Client: HTTP 308 Permanent Redirect (Location: /api/v1/issues/KAN-42)
-    Client->>API: GET /api/v1/issues/KAN-42
-    API->>DB: SELECT * FROM issues WHERE key = 'KAN-42'
+    DB-->>API: 1 row returned ('KAN-1')
+    API-->>Client: HTTP 308 Permanent Redirect (Location: /api/v1/issues/KAN-1)
+    Client->>API: GET /api/v1/issues/KAN-1
+    API->>DB: SELECT * FROM issues WHERE key = 'KAN-1'
     DB-->>API: Issue payload
     API-->>Client: HTTP 200 OK
 ```
 
----
-
-## 4. Cross-Project Merge Mode (`KANBA -> KAN`)
-
-During organizational consolidations, teams frequently need to merge entire projects into a single target project. The cross-project merge mode executes this consolidation losslessly:
-
-### Merge Execution Steps
-1. **Entity Re-Keying:** Each issue from the source project is re-keyed to the destination project prefix (e.g. `KANBA-15` becomes `KAN-248`), with sequence numbers allocated sequentially to avoid collisions.
-2. **Alias Registration:** The original key (`KANBA-15`) is recorded in `issue_key_aliases` pointing to the new issue ID.
-3. **Object Link Rewiring:** All directional relations (`PARENT_OF`, `BLOCKS`, `RELATES_TO`) in `object_links` pointing to the old issue are updated in place.
-4. **State Taxonomy Mapping:** Workflow states from the source project are mapped to equivalent states in the target project via an interactive alignment table.
-5. **Activity Log Continuity:** Historical audit entries are preserved and appended with a merge marker documenting the consolidation event.
+![Migration Import Studio - Tablet Landscape](images/slice4-imports-1024x768-tablet-landscape.png)
 
 ---
 
-## 5. Canonical CSV Import, Export, and Password-Protected ZIP (AES-256) Packaging
+## 4. Step-by-Step Operator Guides for All 4 Sources
 
-Ticket `KAN-316` establishes enterprise CSV data interchange governance across system, workspace, and role tiers:
+### Guide A: Importing from Plane
 
-### 16 Canonical CSV Columns
+1. Generate an export bundle from Plane (`Settings -> Export -> JSON`).
+2. In 👍kanban, navigate to `/admin/imports` and select the **Plane** tab.
+3. Upload the `.json` bundle file or paste the contents into the JSON editor.
+4. Review the detected entity metrics (Projects, States, Issues, Cycles, Modules, Comments).
+5. Click **Simulate Dry-Run** to verify state mapping and idempotency.
+6. Click **Import Live** to commit the migration transaction.
 
-Exports and imports follow a deterministic 16-column RFC 4180 layout:
-1. `key`: Canonical issue key (e.g. `KAN-42`).
-2. `project_key`: Target project identifier.
-3. `summary`: Concise issue title.
-4. `description_markdown`: Canonical Markdown body text.
-5. `state`: Current workflow state name.
-6. `priority`: Priority name (`urgent`, `high`, `medium`, `low`).
-7. `assignees`: Semicolon-delimited list of assignee usernames.
-8. `labels`: Semicolon-delimited list of project labels.
-9. `cycle`: Sprint cycle name or identifier.
-10. `modules`: Semicolon-delimited list of functional modules.
-11. `parent_key`: Parent issue key for hierarchical tasks.
-12. `start_date`: ISO-8601 calendar start date (`YYYY-MM-DD`).
-13. `due_date`: ISO-8601 calendar deadline date (`YYYY-MM-DD`).
-14. `created_at`: Creation timestamp with timezone.
-15. `updated_at`: Modification timestamp with timezone.
-16. `custom_fields_json`: Serialized JSON dictionary of custom field values.
+### Guide B: Importing from Jira Cloud or Server
 
-### CWE-1236 Formula Injection Defense
+1. Generate a Jira JSON backup or query issues via Jira REST API.
+2. Ensure descriptions and comments are formatted as ADF JSON or raw HTML.
+3. In 👍kanban, select the **Jira** tab in the Migration Import Studio.
+4. Paste the Jira export bundle into the payload box.
+5. In the User Mapping field, provide a JSON dictionary mapping Jira account IDs or emails to 👍kanban users:
+   ```json
+   {
+     "557058:ba01fb4a-28e4-4a27-a641-752a71d87e0b": "alice@example.com",
+     "bob.builder@jira.local": "bob@example.com"
+   }
+   ```
+6. Execute a dry run to verify ADF conversion to CommonMark.
+7. Click **Import Live**. All issues receive canonical `KAN-x` keys, and historical keys (`JIRA-101`) are registered as aliases.
 
-Spreadsheet applications (such as Microsoft Excel and LibreOffice Calc) interpret leading characters (`=`, `+`, `-`, `@`, `\t`, `\r`) as executable formulas. To eliminate CSV formula injection (CWE-1236):
-- **On Export:** Any cell beginning with a formula trigger character is neutralized by prepending a single quote (`'`).
-- **On Import:** The importer strips the protective prefix (`desanitize_cell_from_import`) before storing prose in PostgreSQL.
+### Guide C: Importing from GitHub Issues
 
-### Password-Protected ZIP (AES-256) Packaging
+1. Export issues from GitHub using the GitHub REST API (`GET /repos/{owner}/{repo}/issues?state=all`) or `gh` CLI:
+   ```bash
+   gh issue list --state all --limit 1000 --json number,title,body,state,labels,milestone,comments,assignees > gh-issues.json
+   ```
+2. In the Migration Import Studio, select the **GitHub Issues** tab.
+3. Upload `gh-issues.json`. Milestones automatically map to 👍kanban Sprint Cycles; GitHub labels map to Project Labels.
+4. Provide username mapping for GitHub handles to corporate email addresses.
+5. Execute dry run and live commit. Old issue keys (`GH-1`, `GH-2`) redirect seamlessly.
 
-For highly confidential environments, CSV archives can be exported inside password-protected ZIP (AES-256) containers:
-- **Cryptographic Standard:** AES-256 in Counter Mode (CTR) with PBKDF2-HMAC-SHA256 key derivation (1000 iterations) and 10-byte HMAC-SHA256 authentication tags.
-- **Strict Password Policy:** Passwords must meet a minimum length of 12 characters.
-- **Volatile Memory Sanitization:** Cryptographic key buffers are actively zeroized (`zeroize(aes_key, hmac_key)`) in mandatory Python `finally` blocks to prevent memory residue attacks.
-- **Zip-Bomb & Path Traversal Guards:** Enforces uncompressed size ratios and validates file paths against directory escape attempts.
+### Guide D: Importing from Linear
 
----
+1. Export your Linear workspace data via `Settings -> Workspace -> Export -> JSON`.
+2. In 👍kanban, select the **Linear** tab.
+3. Paste the Linear JSON archive. Linear cycles, project modules, and parent-child relations are automatically recognized.
+4. Verify user mappings for Linear team members.
+5. Execute dry run simulation and live commit. Linear identifiers (`ENG-42`) become permanent aliases.
 
-## 6. Step-by-Step Operator Runbook: Dry Run and Cutover
-
-### Step 1: Pre-Migration Validation and Dry Run
-
-Before importing production data, execute a non-destructive dry run:
-
-```bash
-# Export source Plane database and MinIO media objects
-python -m scripts.export_plane_db \
-  --db-url "postgresql://plane:secret@plane-db:5432/plane" \
-  --minio-endpoint "http://minio:9000" \
-  --minio-bucket "plane-uploads" \
-  --output-dir "/backups/plane-export"
-
-# Validate export bundle integrity and print summary metrics
-kanban-ctl import plane-bundle /backups/plane-export --dry-run
-```
-
-Review the dry-run output to verify total counts for workspaces, projects, states, issues, documents, and media attachments.
-
-### Step 2: Executing Live Cutover
-
-Once dry-run validation passes:
-
-```bash
-# Execute live import with key alias generation and media streaming
-kanban-ctl import plane-bundle /backups/plane-export \
-  --target-workspace "kanban" \
-  --target-project "KAN" \
-  --record-aliases \
-  --confirm
-```
-
-### Step 3: Post-Migration Audit and Verification
-
-1. Verify that all issues are indexed and searchable via the web interface.
-2. Test legacy URL redirection by requesting an old key in your browser (e.g. `http://localhost:8000/issues/KANBA-1`). Confirm that the browser redirects automatically to the new canonical key (`KAN-1`).
-3. Navigate to `/admin/link-auditor` and execute a scan to confirm zero orphaned object links.
-
----
-
-## 7. Visual Reference and Studio Screenshots
-
-![Migration Import Studio Configuration](images/49-admin-plane-import-studio.png)
+![Migration Import Studio - Mobile Portrait](images/slice4-imports-390x844-mobile-portrait.png)
 
 ![Migration Dry-Run and Validation Results](images/71-plane-migration-dry-run.png)
+
+---
+
+## 5. Portable Workspace Bundles (`.tar.gz`)
+
+For migrating between distinct 👍kanban installations (or taking portable, human-readable backups), the platform provides the Portable Workspace Export format:
+
+1. **Export Procedure:** In `/admin/imports` under the Portable Export tab (or via `POST /api/v1/admin/exports/portable`), enter the target workspace slug and click **Download Portable Bundle**.
+2. **Bundle Contents:**
+   - `entities.jsonl`: Universal spine of issues, stickies, docs, cycles, and modules.
+   - `docs/`: Canonical Markdown documents with intact folder hierarchies.
+   - `links.jsonl`: Typed `object_links` representing the graph topology.
+   - `manifest.json`: Cryptographic SHA-256 manifest and schema version metadata.
+3. **Ingestion:** Selecting the **Portable** tab in the Migration Import Studio ingests this bundle with bit-for-bit fidelity, verifying manifest checksums before database insertion.
