@@ -197,6 +197,6 @@ kanban-ctl import plane-bundle /backups/plane-export \
 
 ## 7. Visual Reference and Studio Screenshots
 
-![Plane Import Studio Configuration](images/49-admin-plane-import-studio.png)
+![Migration Import Studio Configuration](images/49-admin-plane-import-studio.png)
 
-![Plane Migration Dry-Run and Validation Results](images/71-plane-migration-dry-run.png)
+![Migration Dry-Run and Validation Results](images/71-plane-migration-dry-run.png)
