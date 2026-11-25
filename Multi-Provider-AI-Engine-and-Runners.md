@@ -195,7 +195,7 @@ sequenceDiagram
 - **CLI Enrollment Syntax:** The studio generates an exact command to enroll the host daemon:
   ```bash
   echo "${ENROLLMENT_TOKEN}" | uv run kanban-agent-runner enroll \
-    --url https://kanban.example.com \
+    --server-url https://kanban.example.com \
     --token-stdin \
     --pool default
   ```
