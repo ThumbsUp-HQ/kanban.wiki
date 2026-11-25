@@ -115,6 +115,7 @@ sequenceDiagram
 ```
 
 ![Migration Import Studio - Tablet Landscape](images/slice4-imports-1024x768-tablet-landscape.png)
+![Migration Import Studio - Tablet Portrait](images/slice4-imports-768x1024-tablet-portrait.png)
 
 ---
 

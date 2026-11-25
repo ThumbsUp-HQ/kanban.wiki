@@ -70,6 +70,8 @@ The studio provides two active latency probes for testing live message paths:
    Initiates a live WebSocket connection from the browser client to the server's `/ws` endpoint, transmits a binary ping frame, and captures the roundtrip pong latency. Live connections establish in ~13 ms with roundtrip latency < 1 ms.
 
 ![Admin Diagnostics Studio - Desktop Dark](images/slice4-diagnostics-1440x900-dark.png)
+![Admin Diagnostics - Tablet Portrait](images/slice4-diagnostics-768x1024-tablet-portrait.png)
+![Admin Diagnostics - Mobile Portrait](images/slice4-diagnostics-390x844-mobile-portrait.png)
 
 ---
 
@@ -129,6 +131,8 @@ To prevent accidental data loss during graph remediation, purging invalid links 
 ```
 
 ![Link Auditor Studio - Desktop Dark](images/slice4-link-auditor-1440x900-dark.png)
+![Link Auditor - Tablet Landscape](images/slice4-link-auditor-1024x768-tablet-landscape.png)
+![Link Auditor - Tablet Portrait](images/slice4-link-auditor-768x1024-tablet-portrait.png)
 
 ---
 

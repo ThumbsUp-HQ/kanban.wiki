@@ -94,10 +94,13 @@ The Standalone Status and Backups Studio is mounted at `/admin/standalone` (and 
 4. **Confirmation Overwrite (`confirm_overwrite`):**
    Mandatory safety string required for destructive database restores (`POST /api/v1/admin/standalone/restore`). Must be set to the exact string `"RESTORE"`. Submissions with missing or incorrect confirmation strings are rejected with HTTP 422 before any database teardown begins.
 
+![Visual Backup and Disaster Recovery Studio Modal](images/57-standalone-backup-restore-modal.png)
+
 5. **Tamper Verification Gate:**
    Prior to applying any restore, the backend executes `POST /api/v1/admin/standalone/backup/verify`. If even a single bit of ciphertext has been modified or corrupted, the GCM authentication tag verification fails and the operation halts with HTTP 422.
 
 ![Standalone Status Studio - Tablet Landscape](images/slice4-standalone-1024x768-tablet-landscape.png)
+![Standalone Status Studio - Tablet Portrait](images/slice4-standalone-768x1024-tablet-portrait.png)
 
 ---
 
