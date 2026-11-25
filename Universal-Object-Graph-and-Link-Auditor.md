@@ -62,19 +62,20 @@ All inter-object relationships are stored in the centralized `object_links` tabl
 
 In active development environments, soft deletes, project migrations, and permission adjustments can produce invalid relationships. Rather than allowing broken links to silently corrupt views or leak references, 👍kanban runs an automated **Invalid Object Link Auditor** (`database/auditor/`).
 
-### The 6-Class Invalid Link Detection Matrix
+### The 7-Class Invalid Link Detection Matrix
 
-The auditor continuously scans the `object_links` table, categorizing anomalies into 6 strict violation classes:
+The auditor continuously scans the `object_links` table, categorizing anomalies into 7 strict `InvalidLinkReason` violation classes:
 
 ```mermaid
 flowchart LR
     Scan["Auditor Background Worker"] --> Check{"Analyze object_links"}
-    Check --> C1["1. Orphaned Source"]
-    Check --> C2["2. Orphaned Target"]
-    Check --> C3["3. Cross-Tenant Leak"]
-    Check --> C4["4. Disallowed Self-Ref"]
-    Check --> C5["5. Hierarchy Cycle"]
-    Check --> C6["6. Schema Violation"]
+    Check --> C1["1. DANGLING_SOURCE"]
+    Check --> C2["2. DANGLING_TARGET"]
+    Check --> C3["3. SOFT_DELETED_ENDPOINT"]
+    Check --> C4["4. ARCHIVED_POLICY_VIOLATION"]
+    Check --> C5["5. TYPE_MATRIX_VIOLATION"]
+    Check --> C6["6. CROSS_WORKSPACE_LEAK"]
+    Check --> C7["7. PERMISSION_SEVERED"]
     
     C1 --> Remediate["Remediation Action"]
     C2 --> Remediate
@@ -82,21 +83,25 @@ flowchart LR
     C4 --> Remediate
     C5 --> Remediate
     C6 --> Remediate
+    C7 --> Remediate
     
-    Remediate --> DryRun["--dry-run: Generate Audit Report"]
-    Remediate --> Purge["--purge: Delete & Append Ledger"]
+    Remediate --> ScanRep["POST /api/v1/admin/object-links:audit"]
+    Remediate --> PurgeRep["POST /api/v1/admin/object-links:purge"]
 ```
 
-1. **Orphaned Source:** The source object ID does not exist in the active object spine.
-2. **Orphaned Target:** The target object ID does not exist or has been deleted.
-3. **Cross-Tenant Leak:** The source and target objects belong to different workspaces, violating tenant isolation.
-4. **Disallowed Self-Reference:** An object links to itself in an invalid manner (e.g. `KAN-5 BLOCKS KAN-5`).
-5. **Illegal Hierarchy Cycle:** A circular dependency exists in `PARENT_OF` or `BLOCKS` graphs (e.g. A blocks B, B blocks C, C blocks A).
-6. **Schema-Violating Pair:** A link kind connects incompatible entity types (e.g. a `STICKY` claiming to `BLOCK` a `WORKSPACE`).
+1. **`DANGLING_SOURCE`:** The source object ID does not exist in the active universal object spine.
+2. **`DANGLING_TARGET`:** The target object ID does not exist or has been hard-deleted.
+3. **`SOFT_DELETED_ENDPOINT`:** One or both endpoints reference an object soft-deleted beyond the retention window.
+4. **`ARCHIVED_POLICY_VIOLATION`:** The link connects an active entity to an archived entity in violation of project archiving policy.
+5. **`TYPE_MATRIX_VIOLATION`:** The relation violates the registered link type matrix allowlist.
+6. **`CROSS_WORKSPACE_LEAK`:** The source and target objects belong to different workspaces, violating multi-tenant isolation.
+7. **`PERMISSION_SEVERED`:** The link endpoints span access boundaries where caller or entity permissions have been severed.
 
-### Audited Purging and Dry-Run Reporting
+### Audited Purging and Two-Stage Remediation
 
-Platform administrators can inspect and remediate graph health through administrative APIs and CLI commands:
+Platform administrators can inspect and remediate graph health through administrative APIs and the visual studio at `/admin/link-auditor`:
+- **Audit Scan:** `POST /api/v1/admin/object-links:audit` traverses `object_links` and returns summary counts by invalidity reason.
+- **Audited Purge:** `POST /api/v1/admin/object-links:purge` accepts `audit_ids` (1 to 200 UUIDs) and mandatory `reason` (10 to 500 characters), returning `purged_count` and emitting immutable `INVALID_OBJECT_LINK_PURGED` events in the hash-chained `activity_records` ledger.
 
 ```bash
 # Run link audit in dry-run mode (read-only verification)

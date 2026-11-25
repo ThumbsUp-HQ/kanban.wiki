@@ -33,7 +33,7 @@ flowchart TD
 ### Phase 1: Pre-Cutover Readiness and Schema Alignment
 - Deploy target 👍kanban production stack using `thumbs-up-kanban:latest` or 5-network Compose.
 - Configure Multi-Card Authentication cards to match source identity providers (OIDC, SAML, LDAP, Passkeys).
-- Run migration pre-flight checks: `uv run kanban-ctl ops healthcheck` and verify source export snapshot checksums (`sha256sum -c manifest.sha256`).
+- Run migration pre-flight checks: `uv run kanban-ctl cutover verify` and verify source export snapshot checksums (`sha256sum -c manifest.sha256`).
 
 ### Phase 2: Read-Only Freeze of Source Platform
 - Place the legacy tracker instance into read-only maintenance mode.
@@ -103,10 +103,10 @@ flowchart TD
 
 ### Studio Controls and Backend Contracts
 
-The Migration Import Studio exposes five core operational controls backed by `/api/v1/admin/imports`:
+The Migration Import Studio exposes dedicated endpoints for each platform: `POST /api/v1/admin/imports/plane`, `POST /api/v1/admin/imports/jira`, `POST /api/v1/admin/imports/github`, and `POST /api/v1/admin/imports/linear`:
 
-1. **Source Platform Selector (`source`):**
-   Controls the source schema parsing and normalization rules. Allowed options are `plane` (Plane JSON bundle), `jira` (Jira Cloud/Server JSON or REST dump), `github` (GitHub Issues JSON dump), `linear` (Linear JSON export), and `portable` (canonical 👍kanban `.tar.gz`). Selecting a source automatically configures the appropriate entity mapping pipeline and custom field extractors.
+1. **Source Platform Tabs:**
+   Selects the target parser and schema mapping logic for the submitted export payload (`Plane`, `Jira`, `GitHub Issues`, or `Linear`). Selecting a source automatically configures the appropriate entity mapping pipeline and CommonMark converters.
 
 2. **Target Workspace and Project (`workspace_slug`, `project_key`):**
    Specifies the destination tenant and project key for all imported entities. If omitted, the importer creates or binds to the default workspace and project declared inside the bundle. Imported issues receive canonical sequence numbers under the target project key (e.g. `KAN-1`, `KAN-2`).
@@ -118,7 +118,7 @@ The Migration Import Studio exposes five core operational controls backed by `/a
    A JSON dictionary mapping source usernames, legacy IDs, or email addresses to canonical 👍kanban user accounts (e.g. `{"legacy_user": "adamoutler@gmail.com", "usr_123": "engineer@example.com"}`). Unmapped users fall back to the system administrator or are created as external inactive principals depending on organizational configuration.
 
 5. **Legacy Key Alias Preservation (`IssueKeyAlias`):**
-   Whenever legacy issues are imported from Jira, GitHub, or Linear, their historical keys (e.g. `JIRA-101`, `GH-88`, `ENG-42`) are automatically recorded in the `issue_key_aliases` table. Requests to legacy URLs or API endpoints return `HTTP 308 Permanent Redirect` pointing to the canonical 👍kanban issue key.
+   Whenever legacy issues are imported from Jira, GitHub, or Linear, their historical keys (e.g. `JIRA-101`, `GH-88`, `ENG-42`) are automatically recorded in the `issue_key_aliases` catalog. For API clients querying `GET /api/v1/issues/{issue_key}`, the server returns `200 OK` JSON with the header `X-Kanban-Canonical-Key: {canonical_key}`. For browser navigation where `Accept` includes `text/html` (and not `application/json`), the server returns `HTTP 308 Permanent Redirect` with `Location: /projects/{project_key}/issues/{canonical_key}`.
 
 ![Migration Import Studio - Desktop Dark](images/slice4-imports-1440x900-dark.png)
 
@@ -134,9 +134,9 @@ Follow this operational procedure to perform a clean cutover using the visual st
 2. **Select the Source:** Click on the tab matching your source platform (`Plane`, `Jira`, `GitHub Issues`, or `Linear`).
 3. **Upload Export Payload:** Drag and drop your source export file or paste raw JSON into the input textarea. The studio instantly displays live metric cards showing detected Projects, States, Issues, Cycles, Modules, Comments, and Members.
 4. **Supply User Mapping (Optional):** If user handles differ between the source tracker and 👍kanban, expand the User Mapping section and paste your JSON mapping dictionary.
-5. **Run Stage 1 Dry-Run Simulation:** Click **Simulate Dry-Run**. The backend processes the bundle with `dry_run=true` and returns an itemized diff summary detailing entities to be created and any potential conflicts.
-6. **Execute Live Migration:** Once the simulation is verified, click **Import Live**. The backend executes the atomic transaction (`dry_run=false`). A progress indicator tracks hydration progress until completion.
-7. **Verify Post-Import Health:** Switch to `/admin/link-auditor` and click **Start Comprehensive Scan** to verify zero broken object links. Request a migrated issue using its legacy key in your browser to confirm HTTP 308 redirection to the new canonical URL.
+5. **Run Stage 1 Dry-Run Simulation:** Click **Stage 1: Preview Dry-Run Diff**. The backend processes the bundle with `dry_run=true` and returns an itemized diff summary detailing entities to be created and any potential conflicts.
+6. **Execute Live Migration:** Once the simulation is verified, click **Stage 2: Execute Live Import**. The backend executes the atomic transaction (`dry_run=false`). A progress indicator tracks hydration progress until completion.
+7. **Verify Post-Import Health:** Switch to `/admin/link-auditor` and click **Run Integrity Scan** to verify zero broken object links. Request a migrated issue using its legacy key in your browser to confirm HTTP 308 redirection to the new canonical URL.
 
 ---
 

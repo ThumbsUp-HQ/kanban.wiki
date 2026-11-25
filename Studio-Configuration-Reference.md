@@ -208,26 +208,26 @@ The Standalone & Promotion Studio (`/admin/standalone`) inspects deployment topo
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `deployment_mode` | Current platform runtime environment | `STANDALONE_CONTAINER`, `MULTI_CONTAINER_COMPOSE` | Detected at boot | Gates availability of nsjail container sandboxes and Redis hubs |
-| `passphrase` | Secret passphrase used to derive AES-256 backup key | String (Minimum 16 characters) | User-supplied | PBKDF2 (600,000 iterations) encrypts archive into KBKP or KBBAK1 format |
+| `deployment_mode` | Current platform runtime environment | `standalone_embedded_pg`, `production_multi_container` | Detected at boot | Gates availability of nsjail container sandboxes and Redis hubs |
+| `passphrase` | Secret passphrase used to derive AES-256 backup key | String (Minimum 16 characters) | User-supplied | Encrypts archive into streaming KBKP or snapshot KBBAK1 format |
 | `auto_backup_enabled` | Recurring automated background snapshot toggle | Boolean (`true` / `false`) | `false` | Instructs .kb_ops.sock daemon to create automated snapshots |
-| `backup_interval_hours`| Frequency of automated snapshot execution | `6`, `12`, `24`, `48` | `24` | Governs Recovery Point Objective (RPO) and background IO scheduling |
-| `snapshot_retention_count` | Number of historical snapshot archives retained on server disk | Integer between 3 and 30 | `7` | Purges older snapshots automatically while keeping latest N snapshots |
+| `backup_interval_hours`| Frequency of automated snapshot execution | Integer between 1 and 168 hours | `24` | Governs Recovery Point Objective (RPO) and background IO scheduling |
+| `snapshot_retention_count` | Number of historical snapshot archives retained on server disk | Integer between 1 and 90 | `7` | Purges older snapshots automatically while keeping latest N snapshots |
 | `confirm_overwrite` | Confirmation phrase required for destructive restore | Exact string `"RESTORE"` | None | Prevents accidental database erasure during snapshot restoration |
-| `target_postgres_url` | External database URL used during promotion cutover | Valid PostgreSQL connection string | None | Must support UTF-8, RLS, and required extensions (`ltree`, `pgvector`) |
-| `target_redis_url` | External Redis connection string for WebSocket pub/sub | Valid Redis URL (`redis://` or `rediss://`) | None | Decouples distributed realtime events from single-process memory |
-| `backup_storage_path` | Local filesystem path where backups are stored | Directory path (`/var/lib/kanban/backups`) | `/var/lib/kanban/backups` | Isolated storage managed by `/var/lib/kanban/.kb_ops.sock` daemon |
+| `backup_storage_path` | Local filesystem path where backups are stored | Directory path (`/var/lib/kanban/data/backups`) | `/var/lib/kanban/data/backups` | Isolated storage managed by `/run/postgresql/.kb_ops.sock` daemon |
 | `compose_networks` | Network isolation topology for exported compose bundle | 5 networks (`edge_net`, `app_net`, `data_net`, `sandbox_net`, `egress_llm_net`) | 5 networks | Eliminates single-network lateral movement across services |
 
 ![Standalone Backups and Snapshot History](images/slice4-standalone-backups-snapshot-history.png)
 
 ### Setting-by-Setting Technical Paragraphs
 
-- **`deployment_mode`:** Detects whether 👍kanban is executing inside a single standalone container (`STANDALONE_CONTAINER`, typically launched via `docker run -p 8080:8080 thumbs-up-kanban:latest` with internal PostgreSQL 16) or within a compartmentalized production cluster (`MULTI_CONTAINER_COMPOSE`). In standalone mode, external Redis is optional and background tasks run in-process, whereas multi-container mode unlocks dedicated worker containers and nsjail container isolation.
-- **`passphrase`:** The client-supplied cryptographic passphrase submitted during manual backup creation (`POST /api/v1/admin/standalone/backup`) and database restoration (`POST /api/v1/admin/standalone/restore`). Must be at least 16 characters in length. The server derives an AES-256-GCM symmetric key via PBKDF2-HMAC-SHA256 across 600,000 iterations, never persists the cleartext passphrase, and scrubs derived key buffers from memory using `zeroize`.
-- **`auto_backup_enabled` and `backup_interval_hours`:** Toggles automated recurring background snapshots executed by the root-privileged `/var/lib/kanban/.kb_ops.sock` daemon. Available intervals are 6, 12, 24, and 48 hours. When enabled, the daemon captures full PostgreSQL state and object graph assets into `/var/lib/kanban/backups` using the timestamped `KBBAK1` format without interrupting active HTTP or WebSocket connections.
-- **`snapshot_retention_count`:** Defines the maximum number of automated snapshot `.kbbak` archives preserved within `/var/lib/kanban/backups` (configurable from 3 to 30, default 7). When a newly generated snapshot exceeds this threshold, the snapshot manager automatically unlinks the oldest archives while verifying that at least the configured retention count remains accessible.
-- **`confirm_overwrite`:** The mandatory safety gate required by the destructive database restore endpoint (`POST /api/v1/admin/standalone/restore`). The payload must contain the exact uppercase string `"RESTORE"`. Any request containing mismatched, lowercase, or omitted confirmation tokens is immediately rejected with HTTP 422 before any database sequence is touched or tables are dropped.
+- **`deployment_mode`:** Detects whether 👍kanban is executing inside a single standalone container (`standalone_embedded_pg`, typically launched via `docker run -p 8080:8080 thumbs-up-kanban:latest` with internal PostgreSQL 16) or within a compartmentalized production cluster (`production_multi_container`). In standalone mode, external Redis is optional and background tasks run in-process, whereas multi-container mode unlocks dedicated worker containers and nsjail container isolation.
+- **`passphrase`:** The client-supplied cryptographic passphrase submitted during manual streaming backup download (`POST /api/v1/admin/standalone/backups/download`) and database restoration (`POST /api/v1/admin/standalone/backups/restore`). Must be at least 16 characters in length. The server derives an AES-256-GCM symmetric key via PBKDF2-HMAC-SHA256 across 600,000 iterations for KBKP streaming downloads, or Argon2id for KBBAK1 archives.
+- **`auto_backup_enabled`:** Toggles automated recurring background snapshots executed by the root-privileged `/run/postgresql/.kb_ops.sock` daemon. When enabled, the daemon captures full PostgreSQL state and object graph assets into `/var/lib/kanban/data/backups` using the timestamped `KBBAK1` format without interrupting active HTTP or WebSocket connections.
+- **`backup_interval_hours`:** Configures the interval between automated snapshot runs. The backend permits values between 1 and 168 hours (default 24 hours). This setting determines how frequently the `/run/postgresql/.kb_ops.sock` daemon wakes to execute scheduled pg_dump snapshot routines.
+- **`snapshot_retention_count`:** Defines the maximum number of automated snapshot `.kbbak` archives preserved within `/var/lib/kanban/data/backups` (configurable from 1 to 90, default 7). When a newly generated snapshot exceeds this threshold, the snapshot manager unlinks the oldest archives while verifying that at least the configured retention count remains accessible.
+- **`confirm_overwrite`:** The mandatory safety gate required by the destructive database restore endpoint (`POST /api/v1/admin/standalone/backups/restore`). The payload must contain the exact uppercase string `"RESTORE"`. Any request containing mismatched, lowercase, or omitted confirmation tokens is immediately rejected with HTTP 422 before any database sequence is touched or tables are dropped.
+- **`backup_storage_path`:** The server-side directory where automated `.kbbak` archives reside (`/var/lib/kanban/data/backups`). This path is protected with restrictive permissions and managed exclusively by the fixed-operation socket daemon.
 - **`compose_networks`:** The 5-network topology exported by `GET /api/v1/admin/standalone/compose-export`. Separates traffic across `edge_net` (Caddy TLS ingress), `app_net` (FastAPI backend), `data_net` (PostgreSQL 16 and Redis), `sandbox_net` (untrusted Wasm and runner execution), and `egress_llm_net` (outbound AI provider traffic). Accompanied by a secret-scrubbed `.env.example` file.
 
 ---
@@ -242,25 +242,23 @@ The Migration Import Studio (`/admin/imports`) provides lossless data ingestion 
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `source` | Source issue tracker schema and parser | `plane`, `jira`, `github`, `linear`, `portable` | `plane` | Directs parsing logic, status taxonomy mapping, and custom field extractors |
-| `workspace_slug` | Destination workspace tenant identifier | Lowercase alphanumeric ASCII with hyphens | Bundle default | Attaches imported entities to specified tenant under PostgreSQL RLS |
-| `project_key` | Destination project prefix key (e.g. `KAN`) | Uppercase ASCII alphanumeric (2 to 10 chars) | Bundle default | Re-keys issues sequentially while preserving historical keys as aliases |
-| `dry_run` | Non-destructive simulation toggle | Boolean (`true` / `false`) | `true` | Calculates entity diffs inside a database savepoint without persisting |
+| `workspace_slug` | Destination workspace tenant identifier | Lowercase alphanumeric ASCII with hyphens | Active workspace | Attaches imported entities to specified tenant under PostgreSQL RLS |
+| `project_key` | Destination project prefix key (e.g. `KAN`, `JIRA`) | Uppercase ASCII alphanumeric (2 to 10 chars) | Bundle default | Re-keys issues sequentially while preserving historical keys as aliases |
+| `dry_run` | Non-destructive simulation toggle | Boolean (`true` / `false`) | `false` | Calculates entity diffs inside a database savepoint without persisting |
 | `user_map` | Mapping dictionary from source users to canonical users | JSON dictionary of strings | `{}` | Binds historical authors, assignees, and commenters to active principals |
-| `preserve_states` | Re-creates source workflow states verbatim | Boolean (`true` / `false`) | `true` | When false, maps states to standard Kanban state categories |
 | `export_workspace_slug` | Target workspace for generating portable bundles | Existing workspace slug | Current | Exports canonical `.tar.gz` archive containing entities, docs, and links |
+| `export_scrub` | Redacts sensitive secrets and tokens during export | Boolean (`true` / `false`) | `false` | Scrubs passwords, bearer tokens, and credentials from markdown before export |
 
 ![Migration Import Studio - Desktop Light](images/slice4-imports-1440x900-light.png)
 
 ### Setting-by-Setting Technical Paragraphs
 
-- **`source`:** Specifies the source tracker parser invoked by `POST /api/v1/admin/imports`. Options are `plane` (Plane JSON bundle), `jira` (Jira Cloud/Server JSON export or REST dump with Atlassian Document Format ADF), `github` (GitHub Issues REST/CLI JSON dump), `linear` (Linear JSON archive), and `portable` (canonical 👍kanban `.tar.gz`). Each parser normalizes rich text into sanitized UTF-8 CommonMark while strictly rejecting Unicode lone surrogates.
+- **`per_source_endpoints`:** Ingestion is executed via 4 distinct per-platform endpoints: `POST /api/v1/admin/imports/plane` (Plane workspace JSON), `POST /api/v1/admin/imports/jira` (Jira Cloud/Server JSON or REST dump with ADF support), `POST /api/v1/admin/imports/github` (GitHub Issues REST/CLI JSON), and `POST /api/v1/admin/imports/linear` (Linear JSON archive). Each parser normalizes rich text into sanitized UTF-8 CommonMark while strictly rejecting Unicode lone surrogates.
 - **`workspace_slug` and `project_key`:** Defines the destination tenant context and issue key prefix for the imported dataset. If specified, issues are allocated sequential integer sequence IDs under the destination project key (e.g. `KAN-1`, `KAN-2`). If left empty, the importer provisions or resolves the workspace and project names specified within the input bundle.
 - **`dry_run`:** Controls whether database modifications are committed. When set to `true`, the importer runs within a PostgreSQL `SAVEPOINT`, parses all entities, validates foreign keys, checks user mappings, and emits an `ImportDiffReport` before rolling back the savepoint. When set to `false`, the operation executes within an atomic database transaction that commits only upon 100% validation success.
 - **`user_map`:** A JSON dictionary mapping source account identifiers, legacy usernames, or email addresses to canonical 👍kanban user accounts (e.g. `{"legacy_dev": "alice@example.com"}`). Unmapped accounts fall back to system defaults, ensuring that ownership, assignments, and historical comments remain traceable.
-- **`preserve_states`:** A boolean configuration option determining workflow state translation. When enabled (`true`), the importer creates custom project states mirroring the source system verbatim. When disabled (`false`), source statuses are normalized into canonical 👍kanban state groups (`backlog`, `unstarted`, `started`, `completed`, `cancelled`).
-- **`legacy_key_aliases`:** Upstream issue keys (such as `JIRA-101`, `GH-88`, `ENG-42`) are automatically extracted and recorded in the `issue_key_aliases` catalog. When incoming web or API requests query obsolete keys, 👍kanban resolves the alias and responds with an `HTTP 308 Permanent Redirect` pointing to the canonical issue URL.
-- **`export_workspace_slug`:** Used by the portable workspace exporter (`POST /api/v1/admin/exports/portable`) to generate a compressed `.tar.gz` bundle. The bundle packages `entities.jsonl`, `docs/`, `links.jsonl`, and `manifest.json` with cryptographic SHA-256 digests for cross-instance migration.
+- **`legacy_key_aliases`:** Upstream issue keys (such as `JIRA-101`, `GH-88`, `ENG-42`) are automatically extracted and recorded in the `issue_key_aliases` catalog. When queries arrive for obsolete keys (`GET /api/v1/issues/{issue_key}`), API clients receive `200 OK` JSON with header `X-Kanban-Canonical-Key: {canonical_key}`, while browser requests requesting `text/html` receive `HTTP 308 Permanent Redirect` with `Location: /projects/{project_key}/issues/{canonical_key}`.
+- **`export_workspace_slug` and `export_scrub`:** Used by the portable workspace exporter (`POST /api/v1/admin/exports/portable`) to generate a compressed `.tar.gz` bundle. When `scrub=true` (`export_scrub` in UI), secret patterns and authentication tokens are actively redacted from prose fields before packaging.
 
 ---
 
@@ -291,7 +289,7 @@ The Admin Diagnostics Studio (`/admin/diagnostics`) monitors subsystem health, e
 - **`postgresql_rls`:** Evaluates database health via `GET /api/v1/admin/diagnostics`. Asserts that the single-head Alembic migration tree is fully applied (82/82 migrations), connection pool saturation remains under 75%, and all 100 application tables enforce `FORCE ROW LEVEL SECURITY`. Connection latency is sampled continuously with healthy thresholds < 15ms.
 - **`realtime_hub_outbox`:** Tracks the transactional outbox relay daemon (`database/outbox/relay.py`). Measures the unprocessed message queue depth, average dispatch lag (healthy < 5s), and PostgreSQL `LISTEN/NOTIFY` channel subscription status. Stalled outboxes trigger immediate administrative alerts.
 - **`job_worker_pool`:** Monitors asynchronous background task executors responsible for webhook dispatch, automated snapshot creation, and audit logging. Reports total active tasks, concurrency utilization, and dead-letter queue (DLQ) depth. Any non-zero DLQ count indicates unhandled job failures requiring inspection.
-- **`wasm_script_sandbox`:** Monitors the in-process Wasmtime runtime executing custom field formulas and transition helpers. Verifies compiler initialization, memory consumption caps (default 64MB per instance), and fuel budget limits preventing CPU exhaustion.
+- **`wasm_script_sandbox`:** Monitors the in-process Wasmtime runtime executing custom field formulas and transition helpers. Verifies compiler initialization, memory consumption caps (default 32 MiB / 33,554,432 bytes per instance), and fuel budget limits preventing CPU exhaustion.
 - **`agent_runtime_providers`:** Asserts the availability and response latency of registered AI model providers (`gemini`, `openai`, `ollama`). Reports monthly token consumption against configured budget ceilings, warning administrators before cloud budget caps halt automated transition gates.
 - **`remote_runner_fleet`:** Tracks external execution nodes connected via mutual TLS (mTLS) over dedicated port `:8444`. Reports active runner counts, certificate expiration dates, and heartbeat timestamps. Runners failing to report within 30 seconds are marked offline and their active leases rescheduled.
 - **`rate_limiter`:** Reports the runtime state of in-memory token bucket rate limiters across public and authenticated routes. Tracks blocked request volumes and active IP throttle mappings, ensuring system resilience against abusive traffic.
@@ -309,26 +307,25 @@ The Universal Object Graph Link Auditor Studio (`/admin/link-auditor`) inspects,
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `audit_scan_mode` | Graph traversal mode for detecting invalid links | `full`, `incremental` | `full` | Scans `object_links` table across all 7 defect classes |
-| `defect_class_filter` | Filters links by formal invalidity category | All 7 invalidity classes (or `ALL`) | `ALL` | Isolates specific defect patterns for forensic inspection |
-| `justification` | Mandatory operator rationale for purging links | String (Minimum 10 characters) | Required | Recorded in immutable activity ledger; rejects < 10 chars with 422 |
-| `dry_run` | Two-stage purge blast-radius simulation toggle | Boolean (`true` / `false`) | `true` | Calculates exact link deletion counts without modifying database |
-| `confirm_phrase` | Confirmation phrase required for destructive purge | Exact string `"PURGE"` | None | Prevents accidental deletion of object graph relationships |
+| `audit_ids` | Flagged link audit record UUIDs selected for purge | List of 1 to 200 UUIDs | Mandatory in purge | Scope of destructive link deletion in single atomic transaction |
+| `reason` | Mandatory administrative justification for link purge | String (10 to 500 characters) | Mandatory in purge | Recorded in immutable activity ledger; rejects < 10 chars with 422 |
+| `status_filter` | Filter tabs for inspecting audit record lifecycle | `unpurged`, `purged`, `resolved`, `all` | `unpurged` | Isolates active anomalies from resolved historical records |
+| `reason_filter` | Filters links by formal invalidity category | All 7 `InvalidLinkReason` codes | `ALL` | Isolates specific defect patterns for forensic inspection |
 
 ![Link Auditor Integrity Scan Active](images/slice4-link-auditor-integrity-scan-active.png)
 
 ### Setting-by-Setting Technical Paragraphs
 
-- **`audit_scan_mode`:** Determines the scanning depth executed by `POST /api/v1/admin/object-links:audit`. In `full` mode, the auditor traverses the entire `object_links` table, checking foreign key validity against registered entities, workspace boundaries, and directed acyclic graph invariants without table locks.
-- **`defect_class_filter`:** Allows administrators to filter detected anomalies across the 7 formal invalidity classes:
-  1. `DANGLING_TARGET`: Target object UUID does not exist in the database.
-  2. `DANGLING_SOURCE`: Source object UUID does not exist in the database.
-  3. `EXPIRED_ENDPOINT`: One or both endpoints reference an object soft-deleted beyond the retention window.
-  4. `TENANT_MISMATCH`: Links connect entities across disjoint workspace boundaries without federation.
-  5. `TYPE_UNREGISTERED`: `link_type` is not registered in the schema registry.
-  6. `CARDINALITY_VIOLATION`: The relation violates 1:1 or 1:N cardinality constraints.
-  7. `SELF_REFERENTIAL_CYCLE`: A circular dependency violates DAG hierarchical sort order.
-- **`justification`:** The mandatory rationale string required by `POST /api/v1/admin/object-links:purge`. The string must contain at least 10 non-whitespace characters (e.g. `"Decommissioning orphaned test links post-cutover"`). Rationale strings containing fewer than 10 characters are rejected with HTTP 422.
-- **`dry_run`:** When `dry_run=true`, the purge endpoint evaluates the candidate link IDs, checks foreign key impacts, and returns a blast-radius report summarizing counts per defect class without deleting records. When `dry_run=false`, the purge executes within an atomic transaction.
-- **`confirm_phrase`:** The explicit confirmation token required during Stage 2 destructive purging. The administrator must enter the confirmation phrase `"PURGE"` in the confirmation dialog before the deletion request is dispatched.
-- **`immutable_audit_ledger`:** Every completed purge operation writes an immutable `INVALID_OBJECT_LINK_PURGED` event to `activity_records`. The record captures the operator's principal ID, timestamps, purged link IDs, defect classes, and the full justification string.
+- **`audit_scan`:** Triggered via `POST /api/v1/admin/object-links:audit` (or the **Run Integrity Scan** button). Traverses `object_links` and returns summary counts across all 7 formal `InvalidLinkReason` codes without acquiring table locks.
+- **`reason_filter`:** Allows administrators to filter detected anomalies across the 7 formal `InvalidLinkReason` classes:
+  1. `DANGLING_SOURCE`: Source object UUID does not exist in the universal object spine.
+  2. `DANGLING_TARGET`: Target object UUID does not exist in the database.
+  3. `SOFT_DELETED_ENDPOINT`: One or both endpoints reference an object soft-deleted beyond the retention window.
+  4. `ARCHIVED_POLICY_VIOLATION`: Link connects active and archived entities violating project archiving rules.
+  5. `TYPE_MATRIX_VIOLATION`: Relation violates the registered link type matrix allowlist.
+  6. `CROSS_WORKSPACE_LEAK`: Link connects entities across disjoint workspace boundaries without federation.
+  7. `PERMISSION_SEVERED`: Endpoints span boundaries where caller or entity permissions have been severed.
+- **`audit_ids`:** The explicit list of 1 to 200 audit record UUIDs submitted to `POST /api/v1/admin/object-links:purge`. Submissions with fewer than 1 or more than 200 items are rejected with HTTP 422.
+- **`reason`:** The mandatory rationale string required by `POST /api/v1/admin/object-links:purge`. The string must contain at least 10 non-whitespace characters (e.g. `"Decommissioning orphaned test links post-cutover"`). Rationale strings containing fewer than 10 characters are rejected with HTTP 422.
+- **`status_filter`:** Selects the display subset in the Studio UI: `unpurged` (flagged items requiring operator intervention), `purged` (historically purged records), `resolved` (links where the underlying anomaly was repaired), or `all`.
+- **`immutable_audit_ledger`:** Every completed purge operation writes an immutable `INVALID_OBJECT_LINK_PURGED` event to `activity_records`. The response returns `purged_count` and the list of `activity_ids` emitted to the ledger for forensic verification.

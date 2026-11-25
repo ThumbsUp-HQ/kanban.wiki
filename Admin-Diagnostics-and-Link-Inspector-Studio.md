@@ -9,8 +9,8 @@ Authoritative operational runbook and engineering architecture guide for the Uni
 The Unified Admin Diagnostics Studio (mounted at `/admin/diagnostics` and `/admin/link-auditor`) provides enterprise platform administrators with continuous visibility into system health, database migration integrity, Row-Level Security (RLS) enforcement, event relay queues, background worker execution, and object link topology across 👍kanban.
 
 Designed under Security Priority #0 and Agent-First Priority #1, the Diagnostics Studio serves two distinct operational functions:
-1. **Real-Time Subsystem Health Probing (`/admin/diagnostics`):** Collects synchronous and asynchronous telemetry across 7 core subsystems: PostgreSQL RLS connectivity, transactional outbox message lag, background job worker pools, Wasmtime sandboxed execution runners, AI provider runtime availability, remote mTLS runner nodes, and request rate limiters.
-2. **Universal Object Graph Link Inspector & Purger (`/admin/link-auditor`):** Discovers, classifies, inspects, and remediates referential integrity anomalies across 7 invalidity classes without locking production tables or requiring system downtime.
+1. **Real-Time Subsystem Health Probing** (`/admin/diagnostics`): Collects synchronous and asynchronous telemetry across 7 core subsystems: PostgreSQL RLS connectivity, transactional outbox message lag, background job worker pools, Wasmtime sandboxed execution runners, AI provider runtime availability, remote mTLS runner nodes, and request rate limiters.
+2. **Universal Object Graph Link Inspector & Purger** (`/admin/link-auditor`): Discovers, classifies, inspects, and remediates referential integrity anomalies across 7 invalidity classes without locking production tables or requiring system downtime.
 
 ```mermaid
 graph TD
@@ -52,7 +52,7 @@ The Diagnostics Studio executes comprehensive health checks against core applica
 | **1. PostgreSQL Engine (`postgresql_rls`)** | Latency, connection pool saturation, 82 single-head migrations, `FORCE RLS` on 100 tables | Latency < 15ms, saturation < 75%, 82/82 migrations | Latency > 50ms, pool exhausted, missing migration | Tune `DB_POOL_SIZE`, check Alembic single head, apply missing migrations |
 | **2. Transactional Outbox (`realtime_hub_outbox`)** | Queue backlog, dispatch latency, relay loop status, PostgreSQL LISTEN/NOTIFY | Lag < 5s, relay running | Backlog > 1000 events, relay stopped | Inspect `database/outbox/relay.py` worker process and restart daemon |
 | **3. Job Worker Pool (`job_worker_pool`)** | Active background tasks, concurrency limits, dead-letter queue (DLQ) depth | DLQ depth = 0 | DLQ depth > 0, executor stalled | Inspect failed task payloads, verify resource limits, restart worker |
-| **4. Wasmtime Sandbox (`wasm_script_sandbox`)** | Wasmtime compiler initialization, memory consumption, execution fuel budget | Memory < 64MB, fuel active | Wasmtime compilation failure, fuel exhausted | Inspect custom field scripts for infinite loops, allocate fuel |
+| **4. Wasmtime Sandbox (`wasm_script_sandbox`)** | Wasmtime compiler initialization, memory consumption, execution fuel budget | Memory < 32 MiB (33,554,432 bytes), fuel active | Wasmtime compilation failure, fuel exhausted | Inspect custom field scripts for infinite loops, allocate fuel |
 | **5. AI Agent Runtime (`agent_runtime_providers`)** | Provider availability (Ollama, OpenAI, Gemini), response latency, monthly token budget | Primary provider healthy, budget < 90% | Provider timeout, token cap exceeded | Rotate fallback provider, adjust monthly token ceiling |
 | **6. Remote Runner Fleet (`remote_runner_fleet`)** | Connected build nodes over port 8444, mTLS heartbeat status, active task leases | >= 1 runner online, heartbeat < 30s | All runners offline, expired CSR tokens | Mint fresh enrollment token, verify network port :8444 ingress |
 | **7. API Rate Limiter (`rate_limiter`)** | In-memory token bucket capacity, blocked requests, IP throttle health | System error rate = 0% | Memory leak in bucket map, false-positive blocks | Clear expired IP throttle buckets, adjust tier limits |
@@ -87,22 +87,22 @@ The Link Auditor (`POST /api/v1/admin/object-links:audit`) evaluates every link 
 
 ```mermaid
 flowchart TD
-    Scan["Integrity Audit Scan (POST /api/v1/admin/object-links:audit)"] --> C1["1. DANGLING_TARGET<br/>Target object UUID missing from PostgreSQL"]
-    Scan --> C2["2. DANGLING_SOURCE<br/>Source object UUID missing from PostgreSQL"]
-    Scan --> C3["3. EXPIRED_ENDPOINT<br/>Endpoint object soft-deleted past retention window"]
-    Scan --> C4["4. TENANT_MISMATCH<br/>Source and target in disjoint tenants without federation"]
-    Scan --> C5["5. TYPE_UNREGISTERED<br/>link_type not registered in system schema registry"]
-    Scan --> C6["6. CARDINALITY_VIOLATION<br/>Violates registered 1:1 or 1:N link cardinality"]
-    Scan --> C7["7. SELF_REFERENTIAL_CYCLE<br/>Forbidden cycle in directed acyclic graph hierarchy"]
+    Scan["Integrity Audit Scan (POST /api/v1/admin/object-links:audit)"] --> C1["1. DANGLING_SOURCE<br/>Source object UUID missing from PostgreSQL"]
+    Scan --> C2["2. DANGLING_TARGET<br/>Target object UUID missing from PostgreSQL"]
+    Scan --> C3["3. SOFT_DELETED_ENDPOINT<br/>Endpoint object soft-deleted past retention window"]
+    Scan --> C4["4. ARCHIVED_POLICY_VIOLATION<br/>Link between active and archived entities violating policy"]
+    Scan --> C5["5. TYPE_MATRIX_VIOLATION<br/>Link kind forbidden between endpoint object types"]
+    Scan --> C6["6. CROSS_WORKSPACE_LEAK<br/>Cross-workspace link violating multi-tenant boundary"]
+    Scan --> C7["7. PERMISSION_SEVERED<br/>Principal lacks access across endpoint boundary"]
 ```
 
-1. **`DANGLING_TARGET`:** The link record specifies a `target_id` entity that has been hard-deleted or does not exist in the database.
-2. **`DANGLING_SOURCE`:** The link record specifies a `source_id` entity that no longer exists in the database.
-3. **`EXPIRED_ENDPOINT`:** One or both endpoints of the link reference an object soft-deleted beyond the workspace retention threshold.
-4. **`TENANT_MISMATCH`:** The link connects two entities across distinct workspace tenant boundaries without an active federation agreement, violating multi-tenant isolation.
-5. **`TYPE_UNREGISTERED`:** The link record specifies an unregistered or deprecated relation kind (valid kinds: `BLOCKS`, `BLOCKED_BY`, `RELATES_TO`, `DUPLICATE_OF`, `PARENT_OF`, `CHILD_OF`).
-6. **`CARDINALITY_VIOLATION`:** The relation violates registered cardinality constraints (e.g. an issue having multiple distinct parent containers).
-7. **`SELF_REFERENTIAL_CYCLE`:** An illegal circular dependency violates directed acyclic graph invariants (e.g. Issue A blocks Issue B while Issue B blocks Issue A).
+1. **`DANGLING_SOURCE`:** The link record specifies a `source_id` entity that no longer exists in the universal objects spine.
+2. **`DANGLING_TARGET`:** The link record specifies a `target_id` entity that has been hard-deleted or does not exist in the database.
+3. **`SOFT_DELETED_ENDPOINT`:** One or both endpoints of the link reference an object soft-deleted beyond the workspace retention threshold.
+4. **`ARCHIVED_POLICY_VIOLATION`:** The link connects an active entity to an archived entity in violation of project archiving policy.
+5. **`TYPE_MATRIX_VIOLATION`:** The relation violates the registered link type matrix allowlist (valid kinds: `BLOCKS`, `BLOCKED_BY`, `RELATES_TO`, `PARENT_OF`, `CHILD_OF`, `DUPLICATES`, `DUPLICATED_BY`, `PROMOTED_TO`, `PROMOTED_FROM`, `MENTIONS`, `REFERENCED_IN`, `ATTACHED_TO`, `DERIVED_FROM`).
+6. **`CROSS_WORKSPACE_LEAK`:** The link connects two entities across distinct workspace tenant boundaries without an active federation agreement, violating multi-tenant isolation.
+7. **`PERMISSION_SEVERED`:** The link endpoints span access boundaries where caller or entity permissions have been revoked or severed.
 
 ![Link Auditor Integrity Scan Active](images/slice4-link-auditor-integrity-scan-active.png)
 
@@ -110,23 +110,29 @@ flowchart TD
 
 To prevent accidental data loss during graph remediation, purging invalid links requires two-stage execution and audited justification:
 
-1. **Mandatory Justification (`>= 10` characters):**
-   The administrator must supply a written rationale explaining the purge operation (e.g. `"Decommissioning legacy test links post-cutover"`). Rationale strings shorter than 10 characters are strictly rejected with HTTP 422 before any deletion occurs.
+1. **Mandatory Administrative Justification (`reason` >= 10 characters):**
+   The administrator must supply a written rationale explaining the purge operation (`LinkPurgeRequest.reason`, 10 to 500 characters). Rationale strings shorter than 10 characters are strictly rejected with HTTP 422 before any deletion occurs.
 
 2. **Immutable Audit Ledger Recording:**
-   When the purge executes (`POST /api/v1/admin/object-links:purge`), the deleted links are removed in a single atomic transaction. The server records an immutable `INVALID_OBJECT_LINK_PURGED` event in the hash-chained `activity_records` ledger, logging the purged link IDs, defect classes, operator identity, and justification string.
+   When the purge executes (`POST /api/v1/admin/object-links:purge`), the deleted links are removed in a single atomic transaction. The server records an immutable `INVALID_OBJECT_LINK_PURGED` event in the hash-chained `activity_records` ledger, returning the total `purged_count` and list of `activity_ids`.
 
 ```json
 {
-  "operation": "PURGE_INVALID_OBJECT_LINKS",
+  "audit_ids": [
+    "01935b62-1000-7000-8000-000000000001",
+    "01935b62-1000-7000-8000-000000000002"
+  ],
+  "reason": "Purging orphaned test links following Slice-4 cutover verification"
+}
+```
+
+```json
+{
   "purged_count": 2,
-  "defect_breakdown": {
-    "DANGLING_TARGET": 1,
-    "EXPIRED_ENDPOINT": 1
-  },
-  "justification": "Purging orphaned test links following Slice-4 cutover verification",
-  "confirmed_by_principal": "adamoutler@gmail.com",
-  "audit_event_id": "aud_01a21394b8e27c1a"
+  "activity_ids": [
+    "01935b62-2000-7000-8000-000000000001",
+    "01935b62-2000-7000-8000-000000000002"
+  ]
 }
 ```
 
@@ -143,7 +149,7 @@ To prevent accidental data loss during graph remediation, purging invalid links 
 1. In the web interface, navigate to `/admin/diagnostics` using an account with `SERVER_ADMIN` privileges.
 2. Complete the WebSudo AAL2 step-up challenge if prompted.
 3. Inspect the Subsystem Health Grid. Verify that all 7 subsystems display **Operational** (`green`).
-4. Click **Run Health Probe**. The system issues active PostgreSQL outbox and WebSocket ping probes. Verify that database query latency is < 15ms and WebSocket RTT is < 50ms.
+4. Click **Run WS Ping** and **Test PG LISTEN/NOTIFY Broker**. The system issues active WebSocket and PostgreSQL outbox probes. Verify that database query latency is < 15ms and WebSocket RTT is < 50ms.
 5. Inspect the **Runtime and Container** card to verify non-root UID execution, cgroup memory limits, and container runtime details.
 
 ![Admin Diagnostics - Tablet Landscape](images/slice4-diagnostics-1024x768-tablet-landscape.png)
@@ -151,12 +157,12 @@ To prevent accidental data loss during graph remediation, purging invalid links 
 ### Runbook 2: Scanning and Purging Invalid Object Links
 
 1. Switch to the **Link Inspector** tab or navigate directly to `/admin/link-auditor`.
-2. Click **Start Comprehensive Scan** (`POST /api/v1/admin/object-links:audit`).
-3. Review the defect summary cards grouped by the 7 defect classes.
-4. If defects are identified, click on any row to open the **Forensic Inspection Drawer** and review the link metadata, source/target IDs, and timestamps.
-5. Click **Purge Invalid Links** to open the remediation dialog.
-6. Enter an operational justification of at least 10 characters describing why these links are being purged.
-7. Click **Confirm Purge**. The backend executes the audited deletion and writes the audit ledger entry.
+2. Click **Run Integrity Scan** (`POST /api/v1/admin/object-links:audit`).
+3. Review the defect summary cards grouped by the 7 `InvalidLinkReason` defect classes.
+4. If defects are identified, click on any row to open the **Forensic Inspection Drawer** and review the link metadata, source/target snapshots, and timestamps.
+5. Select the flagged links to remediate and click **Purge Selected Links** to open the remediation dialog.
+6. Enter an administrative justification of at least 10 characters in the textarea describing why these links are being purged.
+7. Click **Confirm Purge (N)**. The backend executes the audited deletion (`POST /api/v1/admin/object-links:purge`) and writes the audit ledger entry.
 8. Re-run the scan to confirm zero defects remain.
 
 ![Link Auditor - Mobile Portrait](images/slice4-link-auditor-390x844-mobile-portrait.png)
