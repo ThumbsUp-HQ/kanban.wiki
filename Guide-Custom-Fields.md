@@ -272,37 +272,22 @@ This evaluates your formula or script against a mock issue payload or existing i
 
 ### Scope Escalation and AAL2 Dual-Control Approval
 Custom fields can be scoped at three tiers:
-- **`PROJECT` Scope:** Can only read and affect issues within the parent project. Requires Project Administrator privileges.
-- **`WORKSPACE` Scope:** Can read issues across all projects in the workspace.
-- **`SERVER` Scope:** Global fields available across all workspaces.
+- **PROJECT Scope:** Can only read and affect issues within the parent project. Requires Project Administrator privileges.
+- **WORKSPACE Scope:** Can read issues across all projects in the workspace.
+- **SERVER Scope:** Global fields available across all workspaces.
 
 ![Custom Fields Dual Control Escalation](images/slice5-custom-fields-escalation-dual-control-desktop-1440x900-light.png)
 
-**Dual-Control Governance:** Escalating a custom field definition from `PROJECT` to `WORKSPACE` or `SERVER` scope (or running with elevated Service Account credentials rather than `INVOKING_USER`) requires cryptographic approval by an administrator of that target tier with active Authenticator Assurance Level 2 (AAL2 / WebAuthn / TOTP) session elevation.
+**Dual-Control Governance:** Escalating a custom field definition from `PROJECT` to `WORKSPACE` or `SERVER` scope (or running with elevated Service Principal credentials `PROJECT_ADMIN_SP` or `SERVER_ADMIN_SP` rather than `INVOKING_USER`) requires cryptographic approval by an administrator of that target tier with active Authenticator Assurance Level 2 (AAL2 / WebAuthn / TOTP) session elevation.
 
 ### Step-by-Step Guide: Authoring & Requesting Dual-Control Custom Scripted Fields
 
-1. **Navigate to Custom Fields Studio:** Open `/projects/<PROJECT_KEY>/settings/custom-fields` and click **`New Custom Field`**.
-2. **Configure Baseline Attributes:**
-   - Set **Display Name** (e.g. `Cross-Project Security Compliance Score`).
-   - Define **Field Slug** (`cross-proj-sec-score`).
-   - Select **Flavor / Tier** (e.g. `formula` or `wasm`).
-   - Set **Output Format** to `severity_pill` or `number`.
-3. **Select Elevated Scope / Service Account:**
-   - In the **Target Scope Tier** dropdown, select `WORKSPACE` or `SERVER`.
-   - Optionally toggle **Credential Mode** to `SERVICE_ACCOUNT` if the script must run under service authority.
-   - The UI immediately renders an amber unmissable **Dual-Control Escalation Banner** warning of the expanded tenant blast radius.
-4. **Draft and Test Execute:**
-   - Author your formula expression or compiled module.
-   - Click **`Test Execute`** to verify execution in memory against sample payloads.
-5. **Submit Escalation Request:**
-   - Click **`Save & Request Escalation`**.
-   - An escalation proposal is created and dispatched to the approval queue with pending status.
-6. **Independent Admin Review & Cryptographic Approval:**
-   - A distinct Workspace or Server Administrator opens `/projects/<PROJECT_KEY>/settings/custom-fields` (or the Escalation Approvals panel).
-   - The reviewer inspects script source, requested scope, credential mode, and blast radius.
-   - The reviewer clicks **`Approve Escalation`** and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (biometric Passkey, hardware FIDO2 key, or 6-digit TOTP code).
-   - Upon AAL2 verification, the approval is cryptographically sealed, logged in the activity ledger, and the escalated custom field activates immediately.
+1. **Navigate to Custom Fields Studio:** Open `/projects/<PROJECT_KEY>/settings/custom-fields` and click **+ New Custom Field**.
+2. **Configure Baseline Attributes:** Set the Display Name (e.g. `Cross-Project Security Compliance Score`), confirm the automatically generated Field Slug (`cross-proj-sec-score`), select the Flavor / Tier (`formula` or `wasm`), and choose the Output Format (`severity_pill` or `number`).
+3. **Select Elevated Scope or Service Principal:** In the Target Scope Tier dropdown, select `WORKSPACE` or `SERVER`. Optionally select Credential Mode as `PROJECT_ADMIN_SP` or `SERVER_ADMIN_SP` if elevated service authority is required. The UI immediately renders an amber unmissable Dual-Control Escalation Banner warning of the expanded tenant blast radius.
+4. **Draft and Test Execute:** Author your formula expression or compiled module, then click **Test Execute** to verify execution in memory against sample payloads.
+5. **Submit Escalation Request:** Click **Save & Request Escalation**. An escalation proposal is created and dispatched to the approval queue with pending status.
+6. **Independent Admin Review & Cryptographic Approval:** A distinct Workspace or Server Administrator opens `/projects/<PROJECT_KEY>/settings/custom-fields` (or the Escalation Approvals panel), inspects the script source, requested scope, credential mode, and blast radius, clicks **Approve Escalation**, and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (biometric Passkey, hardware FIDO2 key, or 6-digit TOTP code). Upon AAL2 verification, the approval is cryptographically sealed, logged in the activity ledger, and the escalated custom field activates immediately.
 
 ---
 
@@ -321,7 +306,7 @@ Determines the underlying calculation mechanism: `scalar`, `formula`, `wasm`, or
 Selects between in-process WebAssembly (`wasmtime` Tier A) and containerized Linux namespaces (`nsjail` Tier B). In Standalone mode, `nsjail` is gated.
 
 ### Credential Mode
-Specifies whether the field executes with `INVOKING_USER` permissions or elevated `SERVICE_ACCOUNT` credentials.
+Specifies whether the field executes with `INVOKING_USER` permissions or elevated `PROJECT_ADMIN_SP` / `SERVER_ADMIN_SP` service principal credentials.
 
 ### Target Scope
 Controls the tenant boundary accessible to the custom field: `PROJECT`, `WORKSPACE`, or `SERVER`.

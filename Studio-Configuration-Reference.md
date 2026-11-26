@@ -22,15 +22,15 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspace-settings`)
 | `name` | Canonical internal name of the workspace | UTF-8 String (1 to 200 characters) | Required at provisioning | Tenant root identifier in PostgreSQL RLS context |
 | `slug` | URL-safe workspace slug used in REST routing and browser paths | Lowercase alphanumeric ASCII with hyphens (2 to 63 chars) | Derived from name | Immutable tenant boundary in database session context |
 | `display_name` | Human-readable workspace title displayed in navigation header | UTF-8 String (1 to 80 characters) | `"Workspace"` | Visible across topbar, breadcrumbs, and notification emails |
-| `default_project_visibility` | Baseline privacy level assigned to newly initialized projects | `"private"`, `"workspace"` | `"workspace"` | Prevents accidental cross-project disclosure in multi-team workspaces |
+| `default_project_visibility` | Baseline privacy level assigned to newly initialized projects | `"private"`, `"workspace"` | `"private"` | Prevents accidental cross-project disclosure in multi-team workspaces |
 | `session_idle_timeout_min` | Inactivity window before user session transitions to stale | Integer between 5 and 720 minutes | 60 | Enforces local re-authentication after inactivity period |
-| `session_absolute_timeout_min` | Maximum lifetime of an authentication session cookie | Integer between 60 and 10080 minutes | 1440 (24h) | Requires full re-login upon absolute expiration |
+| `session_absolute_timeout_min` | Maximum lifetime of an authentication session cookie | Integer between 60 and 10080 minutes | 720 (12h) | Requires full re-login upon absolute expiration |
 | `trash_retention_days` | Duration soft-deleted items remain in Trash before permanent purge | Integer between 7 and 365 days | 30 | Governs compliance data retention and recovery windows |
 | `mcp_key_max_ttl_days` | Maximum validity period permitted for minted MCP API keys | Integer between 1 and 365 days | 90 | Caps autonomous agent credential lifetimes |
 | `air_gap_mode` | Strict isolation mode blocking external cloud AI and external egress | Boolean (`true` / `false`) | `false` | When active, restricts AI execution strictly to local Ollama and on-prem runners |
 | `default_skip_loaded_sequence_numbers` | Realtime WebSocket event optimization toggle | Boolean (`true` / `false`) | `false` | Skips already-cached sequence events to minimize client bandwidth |
 | `issue_export_enabled` | Allows exporting work items to JSON or CSV archives | Boolean (`true` / `false`) | `true` | Controlled data exfiltration prevention |
-| `issue_export_allowed_roles` | Explicit RBAC roles permitted to export work item data | List of role strings (`"workspace_admin"`, `"project_admin"`, `"member"`) | All 3 roles | Restricts bulk export capability to authorized team members |
+| `issue_export_allowed_roles` | Explicit RBAC roles permitted to export work item data | List of role strings (`"workspace_admin"`, `"project_admin"`, `"member"`, `"guest"`) | All 4 roles | Restricts bulk export capability to authorized team members |
 | `issue_import_enabled` | Allows lossless ingestion from external trackers | Boolean (`true` / `false`) | `true` | Gates administrative bulk ingestion workflows |
 | `report_export_enabled` | Allows exporting statistical flow reports and audit logs | Boolean (`true` / `false`) | `true` | Governs access to compliance and telemetry exports |
 | `report_export_allowed_roles` | Roles allowed to download statistical flow telemetry | List of role strings (`"ADMIN"`, `"MEMBER"`) | Both roles | Prevents unauthorized aggregation of engineering velocity data |
@@ -40,15 +40,15 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspace-settings`)
 - **name:** Internal database name representing the workspace tenant in PostgreSQL. Required during bootstrap and immutable across standard operation, binding the tenant scope for Row-Level Security policies.
 - **slug:** URL-safe ASCII slug identifying the tenant in REST API endpoints (`/api/v1/workspaces/{slug}`) and browser URL routes (`/{slug}/projects`). Must be between 2 and 63 alphanumeric characters and hyphens.
 - **display_name:** The human-facing label rendered on topbars, page document titles, mobile shells, and notification cards. Supports UTF-8 strings up to 80 characters with full internationalization.
-- **default_project_visibility:** Sets the default privacy tier assigned when users create new projects. Options are `"workspace"` (visible to all authenticated workspace members) or `"private"` (accessible strictly to explicitly invited members and project administrators).
+- **default_project_visibility:** Sets the default privacy tier assigned when users create new projects. Options are `"private"` (accessible strictly to explicitly invited members and project administrators, default) or `"workspace"` (visible to all authenticated workspace members).
 - **session_idle_timeout_min:** Controls how long an idle user session remains active before requiring step-up authentication or PIN challenge. Configurable from 5 minutes to 720 minutes (12 hours), with a standard enterprise default of 60 minutes.
-- **session_absolute_timeout_min:** Maximum wall-clock lifespan of an authenticated session cookie regardless of user activity. Must fall between 60 minutes (1 hour) and 10080 minutes (7 days), defaulting to 1440 minutes (24 hours).
+- **session_absolute_timeout_min:** Hard maximum duration for any active session cookie regardless of user activity. Configurable between 60 minutes (1 hour) and 10080 minutes (7 days), defaulting to 720 minutes (12 hours).
 - **trash_retention_days:** Defines how many days soft-deleted work items, docs, stickies, and cycles reside in the Trash Studio (`/trash`) before being permanently purged by the background vacuum worker. Values range from 7 to 365 days (default 30 days).
 - **mcp_key_max_ttl_days:** Upper boundary enforced when administrators or developers mint Model Context Protocol (MCP) scoped tokens. The backend rejects any key creation request specifying a TTL exceeding this configured cap (1 to 365 days, default 90 days).
 - **air_gap_mode:** When set to `true`, 👍kanban activates zero-external-egress enforcement. All outbound requests to cloud AI providers (OpenAI, Gemini) and remote webhooks are fail-closed blocked at the transport layer, restricting agent pipelines exclusively to LAN Ollama servers and local CLI runners.
 - **default_skip_loaded_sequence_numbers:** An optimization flag for high-throughput teams. When enabled, WebSocket clients receiving state updates skip downloading historical activity sequence packets that the client has already recorded in IndexedDB.
 - **issue_export_enabled:** Master toggle for work item data extraction. Disabling this flag blocks `/api/v1/projects/{project}/issues/export` across both the REST API and the web interface to prevent bulk data exfiltration.
-- **issue_export_allowed_roles:** Role allowlist determining who can trigger issue exports. Configurable with combinations of `"workspace_admin"`, `"project_admin"`, and `"member"`.
+- **issue_export_allowed_roles:** Role allowlist determining who can trigger issue exports. Configurable with combinations of `"workspace_admin"`, `"project_admin"`, `"member"`, and `"guest"`.
 - **issue_import_enabled:** Administrative toggle governing data ingestion from external platforms (Plane, Jira, GitHub, Linear). Disabling this blocks `/api/v1/admin/imports` to preserve data integrity during audit periods.
 - **report_export_enabled:** Controls whether statistical flow telemetry, Monte Carlo lead-time forecasts, and velocity percentiles can be downloaded as CSV or JSON payloads.
 - **report_export_allowed_roles:** Specifies the minimum permission tier required to export engineering flow reports (options include `"ADMIN"` and `"MEMBER"`).
@@ -56,18 +56,11 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspace-settings`)
 ### Step-by-Step Guide: Configuring Workspace Policies and Trash Retention
 
 1. **Access Workspace Settings:** Click your avatar or the settings cog in the top navigation bar and select **Workspace Settings** (or navigate directly to `/workspaces/<slug>/settings`).
-2. **Review General Policies:** In the **General** tab, update your **Display Name**, verify the **Workspace Slug**, and select the **Default Project Visibility** (`Workspace` or `Private`).
-3. **Configure Session Security:**
-   - Under **Session Lifetimes**, set **Session Idle Timeout** (e.g. 60 minutes) to force re-authentication for unattended terminals.
-   - Set **Session Absolute Timeout** (e.g. 1440 minutes / 24 hours) to mandate periodic credential rotation.
-4. **Tune Compliance & Trash Retention:**
-   - Navigate to the **Data Lifecycle & Trash** card.
-   - Adjust **Trash Retention Days** between 7 and 365 days (default 30 days).
-   - Soft-deleted work items remain recoverable in `/trash` for this duration. Once this window elapses, the automated cleanup daemon purges the records irreversibly.
-5. **Manage Air-Gap and Export Restrictions:**
-   - If operating in a sovereign or disconnected environment, toggle **Air-Gap Mode** to `ON` to strictly restrict all agent and runner execution to LAN hosts.
-   - Review **Allowed Export Roles** to ensure only authorized administrators and team leads can extract bulk project archives.
-6. **Save Changes:** Click **`Save Settings`**. Changes are validated, logged in the immutable audit ledger, and take effect across the workspace immediately.
+2. **Review General Policies:** In the General tab, update your Display Name, verify the Workspace Slug, and select the Default Project Visibility (`Private` or `Workspace`).
+3. **Configure Session Security:** Under Session Lifetimes, configure Session Idle Timeout (e.g. 60 minutes) to force re-authentication for unattended terminals, and set Session Absolute Timeout (e.g. 720 minutes / 12 hours) to mandate periodic credential rotation.
+4. **Tune Compliance & Trash Retention:** In the Data Lifecycle & Trash card, adjust Trash Retention Days between 7 and 365 days (default 30 days). Soft-deleted work items remain recoverable in Trash for this duration before automated irreversible purging.
+5. **Manage Air-Gap and Export Restrictions:** If operating in a sovereign or disconnected environment, toggle Air-Gap Mode to ON to restrict agent and runner execution to LAN hosts. Review Allowed Export Roles to govern bulk data extraction.
+6. **Save Changes:** Click **Save Settings** to persist the configuration to the database and audit ledger. Changes take effect across the workspace immediately.
 
 ---
 
@@ -94,8 +87,8 @@ The Project Studio (`/projects/:proj/settings`) configures project workflows, cu
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `name` | Human-readable project display name | UTF-8 String (1 to 128 characters) | Required at creation | Scoped to workspace; surfaced in topbars and command palette |
-| `key` | Issue identifier prefix (e.g. `KAN`, `CORE`) | Uppercase ASCII alphanumeric (2 to 10 chars) | Required at creation | Immutable; generates unique issue keys across all surfaces |
+| `name` | Human-readable project display name | UTF-8 String (1 to 120 characters) | Required at creation | Scoped to workspace; surfaced in topbars and command palette |
+| `key` | Issue identifier prefix (e.g. `KAN`, `CORE`) | Uppercase ASCII alphanumeric `^[A-Z][A-Z0-9]{1,9}$` (2 to 10 chars) | Required at creation | Immutable; generates unique issue keys across all surfaces |
 | `state_name` | Name of workflow state (e.g. `In Progress`) | UTF-8 String (1 to 64 characters) | Required | Displayed on board columns, list groupings, and peek drawers |
 | `group` | Lifecycle category mapping | `"backlog"`, `"unstarted"`, `"started"`, `"completed"`, `"cancelled"` | Required | Drives cycle velocity metrics, burn-downs, and SLA calculations |
 | `color_hex` | Hexadecimal color accent for state badge | 7-character hex code (`^#[0-9A-Fa-f]{6}$`) | `#3B82F6` | Provides distinct visual identification across board and table views |
@@ -109,8 +102,8 @@ The Project Studio (`/projects/:proj/settings`) configures project workflows, cu
 
 ### Setting-by-Setting Technical Paragraphs (Project Settings)
 
-- **name:** The project name displayed across navigation breadcrumbs, issue peek drawers, and workspace summary cards. Scoped strictly to the active workspace.
-- **key:** The immutable uppercase prefix key identifying work items within this project (e.g. `KAN` generates `KAN-1`, `KAN-2`). Must be between 2 and 10 alphanumeric characters.
+- **name:** The project name displayed across navigation breadcrumbs, issue peek drawers, and workspace summary cards. Scoped strictly to the active workspace (max 120 characters).
+- **key:** The immutable uppercase prefix key identifying work items within this project (e.g. `KAN` generates `KAN-1`, `KAN-2`). Validated against `^[A-Z][A-Z0-9]{1,9}$` (between 2 and 10 alphanumeric characters).
 - **state_name:** The human-facing title of a workflow state (e.g. `Backlog`, `In Progress`, `Code Review`, `Done`). Renaming a state immediately reflects across all active cards without modifying historical audit events.
 - **group:** The canonical lifecycle category to which the state belongs (`backlog`, `unstarted`, `started`, `completed`, `cancelled`). Group mapping is fundamental: cycle burndowns, cumulative flow diagrams, and throughput percentiles aggregate work based on group identity.
 - **color_hex:** A 7-character hexadecimal color string (`#RRGGBB`) applied to column lane headers, state pills, and board drop zones to ensure high contrast and immediate readability.
@@ -126,18 +119,10 @@ The Project Studio (`/projects/:proj/settings`) configures project workflows, cu
 
 1. **Navigate to Project Settings:** Open your target project (e.g. `/projects/KAN`) and click **Settings** in the project sidebar.
 2. **Open Workflow States Studio:** Select the **States** tab to view all currently configured workflow states grouped by lifecycle phase.
-3. **Add or Edit a State:**
-   - Click **`+ Add State`** or click the edit icon on an existing state row.
-   - Specify the **State Name** (e.g. `In Review`).
-   - Assign the **Lifecycle Group** (`started` for active work, `completed` for resolved work).
-   - Choose a distinct **Accent Color**.
-   - Check **Make Default** if newly created tickets should land in this column.
-4. **Configure WIP Limits:**
-   - Enter a **Soft WIP Limit** (e.g. `4`) to flag column congestion during daily standups.
-   - Enter a **Hard WIP Limit** (e.g. `6`) if your team enforces strict pull-based flow and prohibits card overloading.
-   - Verify that `wip_soft_limit <= wip_hard_limit`.
+3. **Add or Edit a State:** Click **+ Add State** or click the edit icon on an existing state row. Specify the State Name (e.g. `In Review`), assign the Lifecycle Group (`started` for active work, `completed` for resolved work), choose an Accent Color, and check Make Default if newly created tickets should land in this column.
+4. **Configure WIP Limits:** Enter a Soft WIP Limit (e.g. `4`) to flag column congestion, and enter a Hard WIP Limit (e.g. `6`) if your team enforces strict pull-based flow and prohibits card overloading (`wip_soft_limit <= wip_hard_limit`).
 5. **Reorder Board Columns:** Drag states up and down using the grip handle to adjust their execution sort order from left to right.
-6. **Save Changes:** Click **`Save States`** to persist the configuration. Board columns update immediately across all connected WebSockets.
+6. **Save Changes:** Click **Save States** to persist the configuration. Board columns update immediately across all connected WebSockets.
 
 ---
 
@@ -194,15 +179,16 @@ The Workflow Transition Studio (`/projects/:proj/settings/workflows`) coordinate
 | `from_state` | Origin workflow state of the transition rule | Valid state name or `null` (Any state) | `null` (Wildcard) | Restricts hook evaluation to specific card movements |
 | `to_state` | Destination workflow state of the transition | Valid project state name | Required | The target column being protected by the transition helper |
 | `hook_kind` | Execution engine and evaluation timing | `"sync_validator"`, `"sync_mutator"`, `"agent_interceptor"` | `"sync_validator"` | Governs execution latency and synchronous vs asynchronous processing |
-| `failure_policy` | Action taken if helper times out or rejects | `"fail_closed"`, `"fail_open"` | `"fail_closed"` | Fail-closed guarantees invalid transitions never commit |
+| `failure_policy` | Action taken if helper times out or rejects | `"fail_closed"`, `"fail_open_warn"` | `"fail_closed"` | Fail-closed guarantees invalid transitions never commit |
 | `wasm_module_sha256` | SHA-256 digest of sandboxed Wasm module | 64-character lowercase hex string | Required for Wasm | Verifies bytecode authenticity before in-process execution |
 | `agent` | Identifier of registered autonomous agent | Valid agent slug (e.g. `reality-checker`) | Required for Agent | Binds asynchronous gate to configured LLM or CLI runner harness |
-| `timeout_ms` | Maximum allowed execution time in milliseconds | Integer between 50 and 60000 ms | 60000 for Agent | Protects transition queues from hanging subprocesses |
-| `allowed_mutable_fields` | Explicit field allowlist for mutator hooks | List of field names (`closed_at`, `labels`, `priority`) | `[]` (Empty) | Enforces least-privilege mutation; `state` and `description` are forbidden |
+| `timeout_ms` | Maximum allowed execution time in milliseconds | Integer between 1 and 300000 ms | 60000 for Agent | Protects transition queues from hanging subprocesses |
+| `allowed_mutable_fields` | Explicit field allowlist for mutator hooks | List of field names (`labels`, `priority`, `assignees`, `start_date`, `due_date`, `cycle`, `custom_fields.<slug>`) | `[]` (Empty) | Enforces least-privilege mutation; `state` and `description` are forbidden |
 | `repo_slug` | Identifier for project bare Git mirror | Regex `^[a-z0-9][a-z0-9-]{1,62}$` | Required | Names local bare mirror directory under `/var/lib/kanban/repos/` |
 | `remote_url` | Upstream Git repository clone URL | HTTPS or SSH Git URL | Required | Validated against SSRF policy before initiating background fetch |
-| `default_branch` | Primary branch used for agent diff inspections | Valid Git ref name (e.g. `main`, `master`) | `"main"` | Baseline target branch used by reality-checker audits |
-| `sync_interval_min` | Frequency of automated background mirror fetch | Integer between 5 and 1440 minutes | 15 | Keeps bare mirror synchronized with remote commits |
+| `default_ref` | Primary branch or ref used for agent diff inspections | Valid Git ref name (e.g. `main`, `master`) | `"main"` | Baseline target branch used by reality-checker audits |
+| `access_mode` | Storage access mode for repository mirror | `"ro_vfs_mount"`, `"bare_git_tools"` | `"ro_vfs_mount"` | Enforces read-only filesystem or git tool execution |
+| `credential` | Optional credential reference for private repository authentication | `null`, `"workspace-pat"`, `"ssh-key"` | `null` | Secure token reference stored in credentials vault |
 
 ### Setting-by-Setting Technical Paragraphs (Workflow Transition Studio & Repo Bindings)
 
@@ -210,46 +196,34 @@ The Workflow Transition Studio (`/projects/:proj/settings/workflows`) coordinate
 - **from_state:** The initial state of the card before transition (e.g. `In Progress`). Selecting `null` creates a wildcard rule matching transitions originating from any state into `to_state`.
 - **to_state:** The protected destination state (e.g. `Done`). The card cannot land in this state until all attached synchronous validators pass and all asynchronous agent gates approve.
 - **hook_kind:** Defines the execution engine: `"sync_validator"` runs fast in-process WebAssembly checks (<25ms); `"sync_mutator"` applies deterministic property updates; `"agent_interceptor"` dispatches an asynchronous background gate to an AI model or test runner.
-- **failure_policy:** The error handling invariant. `"fail_closed"` (default) blocks the transition immediately if the helper fails, times out, or errors. `"fail_open"` logs an administrative warning to the activity ledger and allows the card transition to complete.
+- **failure_policy:** The error handling invariant. `"fail_closed"` (default) blocks the transition immediately if the helper fails, times out, or errors. `"fail_open_warn"` logs an administrative warning to the activity ledger and allows the card transition to complete.
 - **wasm_module_sha256:** The cryptographic hash of the compiled WebAssembly bytecode module executed by the `wasmtime` engine. Prevents execution of unverified or tampered binaries.
 - **agent:** The slug of the registered autonomous agent (`@reality-checker`, `@security-auditor`) assigned to evaluate asynchronous gate transitions. The attach dialog groups available agents by execution harness (`cli_pipe`, `in_app_sdk`, `remote_runner`).
-- **timeout_ms:** The maximum wall-clock execution deadline allocated to the helper. For Wasm validators, timeouts are capped at 250ms. For agent interceptors, timeouts can be configured up to 60000ms (60 seconds) to accommodate large reasoning model evaluations.
-- **allowed_mutable_fields:** A strict security allowlist restricting which issue properties a `sync_mutator` hook can modify (e.g. `closed_at`, `labels`, `priority`). Project invariants strictly forbid modifying `state` or `description_markdown` to prevent recursive transition loops and content tampering.
+- **timeout_ms:** The maximum wall-clock execution deadline allocated to the helper (validating between 1 and 300,000 ms, defaulting to 60,000 ms for agent interceptors).
+- **allowed_mutable_fields:** A strict security allowlist restricting which issue properties a `sync_mutator` hook can modify (`labels`, `priority`, `assignees`, `start_date`, `due_date`, `cycle`, and `custom_fields.<slug>`). Project invariants strictly forbid modifying `state` or `description_markdown` to prevent recursive transition loops and content tampering.
 - **repo_slug:** The local filesystem folder name allocated to the bare Git mirror. Must be a clean lowercase alphanumeric string with hyphens.
 - **remote_url:** The external Git repository URL (e.g. `https://github.com/org/repo.git`). The server validates the URL against an anti-SSRF policy (blocking RFC 1918 private IP addresses unless explicitly allowlisted) before establishing outbound connections.
-- **default_branch:** The primary branch name against which code inspection scripts, PR validation checks, and diff analyses are evaluated.
-- **sync_interval_min:** Interval in minutes between background mirror fetch operations. The daemon executes `git fetch --prune` inside the bare mirror to maintain parity with remote pushes.
+- **default_ref:** The primary branch or ref name against which code inspection scripts, PR validation checks, and diff analyses are evaluated (default `"main"`).
+- **access_mode:** Defines how agents access repository contents: `"ro_vfs_mount"` mounts a read-only filesystem tree, while `"bare_git_tools"` allows executing read-only Git query commands.
+- **credential:** Optional secret identifier (`"workspace-pat"` or `"ssh-key"`) used to authenticate against private upstream repositories without exposing cleartext credentials to agents.
 
 ### Step-by-Step Guide: Attaching Workflow Transition Hooks with Dry-Run
 
 1. **Navigate to Workflow Studio:** Open `/projects/<PROJECT_KEY>/settings/workflows`.
 2. **Select Transition Rule:** Locate the transition rule card for your target state movement (e.g. `In Progress -> Done`).
-3. **Click Attach Hook:** Click the **`+ Attach Hook`** button to open the **Attach Workflow Hook Dialog**.
-4. **Define Hook Parameters:**
-   - **Name:** Enter a unique label (e.g. `reality-checker-done-gate`).
-   - **Hook Kind:** Select `sync_validator` (Wasm), `sync_mutator` (Wasm), or `agent_interceptor` (Async Agent Gate).
-   - **Failure Policy:** Choose `Fail-Closed` to guarantee that unverified tickets cannot enter the protected state.
-5. **Select Engine or Agent:**
-   - For Wasm: Choose an approved module (e.g. `check-blockers-resolved`).
-   - For Agent Interceptor: Select the target **Agent Definition** from the dropdown. The system automatically reads the agent's real `timeout_ms` (e.g. `60000ms`).
-6. **Save Hook:** Click **`Attach Hook`** to commit the hook to the project's transition pipeline.
-7. **Simulate in Dry-Run Drawer:**
-   - Click the **`Dry-Run`** button on the rule card.
-   - Choose a sample ticket fixture or enter a live issue key.
-   - Click **`Run Dry-Run`** to execute the pipeline in a simulated, non-mutating sandbox.
-   - Inspect the execution timings (e.g. `1.2ms`, `3.4ms`), returned logs, and allowed/vetoed verdicts before deploying to production.
+3. **Click Attach Hook:** Click the **+ Attach Hook** button to open the Attach Workflow Hook Dialog.
+4. **Define Hook Parameters:** Specify a unique Hook Name (e.g. `reality-checker-done-gate`), select the Hook Kind (`sync_validator`, `sync_mutator`, or `agent_interceptor`), and choose the Failure Policy (`fail_closed` to block unverified tickets, or `fail_open_warn` to log warnings while allowing progress).
+5. **Select Engine or Agent:** For Wasm, choose an approved module (e.g. `check-blockers-resolved`). For Agent Interceptors, select the target Agent Definition from the dropdown; the system automatically populates the agent's real timeout (between 1 and 300,000 ms, e.g. `60000ms`). For mutators, select permitted mutable fields (`labels`, `priority`, `assignees`, `start_date`, `due_date`, `cycle`, or `custom_fields.<slug>`).
+6. **Save Hook:** Click **Attach Hook** to commit the hook to the project's transition pipeline.
+7. **Simulate in Dry-Run Drawer:** Click the **Dry-Run** button on the rule card, choose a sample ticket fixture or enter a live issue key, click **Run Dry-Run** to execute the pipeline in a simulated, non-mutating sandbox, and inspect the execution timings (e.g. `1.2ms`, `3.4ms`), returned logs, and allowed/vetoed verdicts before deploying to production.
 
 ### Step-by-Step Guide: Binding Git Repositories
 
-1. **Access Repository Bindings:** Navigate to `/projects/<PROJECT_KEY>/settings/workflows` and scroll down to the **Git Repository Bindings** section.
-2. **Click Add Repository:** Click **`+ Add Repository`** to open the repository configuration drawer.
-3. **Configure Repository Details:**
-   - **Slug:** Provide a clean identifier (e.g. `kanban-core`).
-   - **Remote URL:** Enter the remote Git repository URL.
-   - **Default Branch:** Enter the default branch (`main`).
-   - **Sync Interval:** Configure the automated polling frequency (default 15 minutes).
+1. **Access Repository Bindings:** Navigate to `/projects/<PROJECT_KEY>/settings/workflows` and scroll down to the Git Repository Bindings section.
+2. **Click Bind Repository:** Click **+ Bind Git Repository** to open the repository configuration drawer.
+3. **Configure Repository Details:** Enter the Repository Slug (e.g. `kanban-core`), remote repository URL (`remote_url`), default tracking branch or ref (`default_ref`, e.g. `main`), access mode (`ro_vfs_mount` or `bare_git_tools`), and optional credential binding (`workspace-pat` or `ssh-key`).
 4. **Enforce Read-Only Mirror Invariant:** The system creates a local bare Git mirror with strict read-only permissions (`:ro`). Autonomous agents can query commit trees and run `git diff` during gate reviews, but write access is impossible.
-5. **Trigger Immediate Sync:** Click **`Sync Now`** to perform an initial clone and verify that commit SHAs and branch references synchronize successfully.
+5. **Trigger Immediate Mirror Refresh:** Click **Refresh Mirror** to perform an initial fetch and verify that commit SHAs and branch references synchronize successfully.
 
 ---
 
@@ -271,14 +245,14 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) manages dyna
 | `name` | Human-readable custom field title | String (1 to 64 characters) | Required | Displayed on ticket rails, table columns, and board badges |
 | `slug` | Unique identifier used in formulas and API queries | Lowercase alphanumeric ASCII with hyphens | Derived from name | Used in formula expressions and API JSON properties |
 | `flavor` | Execution tier and underlying calculation engine | `"scalar"`, `"formula"`, `"wasm"`, `"nsjail"` | `"formula"` | Determines execution latency and Standalone mode compatibility |
-| `sandbox_tier` | Multi-tier sandbox engine used for execution | `"scalar"`, `"wasmtime"` (Tier A), `"nsjail"` (Tier B) | `"wasmtime"` | `nsjail` requires multi-container compose; fail-closed in standalone |
-| `credential_mode` | Identity token provided during script execution | `"INVOKING_USER"`, `"SERVICE_ACCOUNT"` | `"INVOKING_USER"` | `SERVICE_ACCOUNT` requires dual-control cryptographic approval |
+| `sandbox_tier` | Multi-tier sandbox engine used for execution | `"scalar"`, `"wasm"` (Tier A), `"nsjail"` (Tier B) | `"wasm"` | `nsjail` requires multi-container compose; fail-closed in standalone |
+| `credential_mode` | Identity token provided during script execution | `"INVOKING_USER"`, `"PROJECT_ADMIN_SP"`, `"SERVER_ADMIN_SP"` | `"INVOKING_USER"` | Elevated service principal modes require dual-control cryptographic approval |
 | `target_scope` | Maximum tenant visibility boundary of the field | `"PROJECT"`, `"WORKSPACE"`, `"SERVER"` | `"PROJECT"` | Escalation beyond `PROJECT` requires AAL2 administrative step-up |
 | `output_format` | Canonical schema used to format and render output | `"text"`, `"number"`, `"badge"`, `"severity_pill"`, `"url"`, `"markdown_snippet"`, `"json_table"` | `"text"` | Enforces strict Pydantic validation before persisting to JSONB |
 | `format_metadata` | Configuration options tailored to chosen format | JSON object matching format schema | `{}` | Governs decimal precision, color tokens, allowlists, or table headers |
 | `script_source` | Raw source code for formula or script evaluation | Python AST expression, Rust Wasm, or script | Required | Signed with SHA-256 digest upon commit; immutable against database tampering |
-| `egress_allowlist` | Allowed destination hostnames for nsjail tier | Comma-separated domain list | Empty (Zero egress) | Network disabled by default via Linux kernel `CLONE_NEWNET` |
-| `approval_status` | Current dual-control escalation state | `"pending"`, `"approved"`, `"rejected"`, `"revoked"` | `"approved"` (Project) | Gated at `pending` when requesting Workspace or Server scope |
+| `egress_allowlist` | Allowed destination hostnames for nsjail tier | Line-delimited (`\n`) domain list | Empty (Zero egress) | Network disabled by default via Linux kernel `CLONE_NEWNET` |
+| `approval_status` | Current dual-control escalation state | `"PENDING"`, `"PENDING_SECOND_APPROVER"`, `"APPROVED"`, `"REVOKED"` | `"APPROVED"` (Project) | Gated at `PENDING` when requesting Workspace or Server scope |
 | `aal2_freshness` | Maximum age of AAL2 verification for approval | Integer (Max 900 seconds / 15 minutes) | 900s | Enforces fresh multi-factor authentication on administrative step-up |
 
 ### Setting-by-Setting Technical Paragraphs (Custom Fields Studio & Dual-Control Escalation)
@@ -286,37 +260,24 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) manages dyna
 - **name:** The human-facing label displayed on ticket property rails, table view columns, and board card badges. Rendered alongside a subtle test tube icon (`🧪`) for computed fields.
 - **slug:** The immutable ASCII identifier representing the custom field in JSON payloads, query filters, and Safe Formula references. Derived automatically from the field name upon creation.
 - **flavor:** The computation tier. `"scalar"` stores static values; `"formula"` executes deterministic Python AST math in-process (<5ms); `"wasm"` runs compiled WebAssembly modules via `wasmtime` (<25ms); `"nsjail"` executes Linux container scripts (<250ms).
-- **sandbox_tier:** Selects between in-process WebAssembly (`wasmtime` Tier A) and containerized namespace isolation (`nsjail` Tier B). In Standalone mode, `nsjail` is fail-closed disabled with `SANDBOX_UNAVAILABLE_IN_STANDALONE`.
-- **credential_mode:** Determines which identity credentials are provided to the script during execution. `"INVOKING_USER"` executes strictly within the permissions of the user viewing or updating the card. `"SERVICE_ACCOUNT"` grants elevated service identity and mandates dual-control approval.
+- **sandbox_tier:** Selects between in-process WebAssembly (`wasm` Tier A) and containerized namespace isolation (`nsjail` Tier B). In Standalone mode, `nsjail` is fail-closed disabled with `SANDBOX_UNAVAILABLE_IN_STANDALONE`.
+- **credential_mode:** Determines which identity credentials are provided to the script during execution. `"INVOKING_USER"` executes strictly within the permissions of the calling user. `"PROJECT_ADMIN_SP"` executes with Project Admin service principal authority. `"SERVER_ADMIN_SP"` executes with Server Admin service principal authority and mandates dual-control approval.
 - **target_scope:** Controls the data visibility boundary of the field. `"PROJECT"` scope can only read issues within the active project. Escalating to `"WORKSPACE"` (reading across all workspace projects) or `"SERVER"` (global) requires dual-control cryptographic sign-off.
 - **output_format:** The strict Pydantic schema used to validate and render the field's computed output. Supports 7 canonical formats: `text`, `number`, `badge`, `severity_pill`, `url`, `markdown_snippet`, and `json_table`.
 - **format_metadata:** A JSON configuration dictionary customizing the chosen output format (such as specifying `unit_suffix: "%"`, `maximum_fraction_digits: 1`, or table column definitions).
 - **script_source:** The executable source code (Python formula expression, Wasm bytecode, or shell script). Hashed with SHA-256 upon save; if the hash in PostgreSQL fails verification at runtime, execution is halted immediately.
-- **egress_allowlist:** A comma-separated list of permitted network hosts accessible to `nsjail` scripts. By default, network egress is completely disabled via kernel `CLONE_NEWNET`.
-- **approval_status:** Tracks the dual-control lifecycle. Fields requesting `WORKSPACE` or `SERVER` scope enter `pending` status and cannot execute until approved by an administrator holding target tier authority.
+- **egress_allowlist:** A line-delimited (`\n`) list of permitted network hosts accessible to `nsjail` scripts. By default, network egress is completely disabled via kernel `CLONE_NEWNET`.
+- **approval_status:** Tracks the dual-control lifecycle (`PENDING`, `PENDING_SECOND_APPROVER`, `APPROVED`, `REVOKED`). Fields requesting `WORKSPACE` or `SERVER` scope enter `PENDING` status and cannot execute until approved by an administrator holding target tier authority.
 - **aal2_freshness:** The security policy requiring that the approving administrator must have performed multi-factor authentication (biometric Passkey, hardware key, or TOTP) within the preceding 900 seconds (15 minutes).
 
 ### Step-by-Step Guide: Authoring and Requesting Dual-Control Custom Scripted Fields
 
-1. **Open Custom Fields Studio:** Navigate to `/projects/<PROJECT_KEY>/settings/custom-fields` and click **`+ New Custom Field`**.
-2. **Define Field Metadata:**
-   - Enter a **Name** (e.g. `Cross-Project Security Compliance Score`).
-   - Confirm the automatically generated **Slug** (`cross-proj-sec-score`).
-   - Select the **Flavor** (`formula` or `wasm`).
-   - Select the **Output Format** (`severity_pill` or `number`).
-3. **Request Elevated Scope:**
-   - Set **Target Scope** to `WORKSPACE` or `SERVER`.
-   - Optionally toggle **Credential Mode** to `SERVICE_ACCOUNT`.
-   - The UI immediately surfaces an amber **Dual-Control Escalation Banner** warning of the expanded data access boundary.
-4. **Draft and Test Execute:**
-   - Author your formula expression or script logic.
-   - Click **`Test Execute`** to simulate evaluation in memory against sample payloads.
-5. **Submit for Approval:** Click **`Save & Request Escalation`**. The field enters `pending` approval status.
-6. **Independent AAL2 Review & Approval:**
-   - A distinct Workspace or Server Administrator opens the Custom Fields Studio.
-   - The reviewer inspects script source, requested scope, and blast radius.
-   - The reviewer clicks **`Approve Escalation`** and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (Passkey, security key, or TOTP).
-   - Once verified, the field is activated and logged in the immutable audit ledger.
+1. **Open Custom Fields Studio:** Navigate to `/projects/<PROJECT_KEY>/settings/custom-fields` and click **+ New Custom Field**.
+2. **Define Field Metadata:** Enter a Name (e.g. `Cross-Project Security Compliance Score`), confirm the automatically generated Slug (`cross-proj-sec-score`), select the Flavor (`formula` or `wasm`), and choose the Output Format (`severity_pill` or `number`).
+3. **Request Elevated Scope:** Set Target Scope to `WORKSPACE` or `SERVER`. Optionally select Credential Mode as `PROJECT_ADMIN_SP` or `SERVER_ADMIN_SP` if elevated service authority is required. The UI immediately surfaces an amber Dual-Control Escalation Banner warning of the expanded data access boundary.
+4. **Draft and Test Execute:** Author your formula expression or script logic, then click **Test Execute** to simulate evaluation in memory against sample payloads.
+5. **Submit for Approval:** Click **Save & Request Escalation**. The field enters `pending` approval status.
+6. **Independent AAL2 Review & Approval:** A distinct Workspace or Server Administrator opens the Custom Fields Studio, inspects the script source, requested scope, and blast radius, clicks **Approve Escalation**, and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (Passkey, security key, or TOTP). Once verified, the field is activated and logged in the immutable audit ledger.
 
 ---
 

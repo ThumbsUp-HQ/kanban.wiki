@@ -26,7 +26,7 @@ Administrators manage custom fields through the visual studio at `/projects/KAN/
 ### Studio Capabilities
 - **Field Types:** String, Integer, Float, Boolean, Date, Multi-Select, and Dynamic Computed Script.
 - **Execution Engine Selection:** Choose between lightweight WebAssembly (Wasmtime) or isolated containerized scripts (nsjail).
-- **Execution Badging (`🧪`):** Computed fields render a subtle test tube (`🧪`) glyph on the ticket properties rail, showing real-time computation status and latency.
+- **Execution Badging (🧪):** Computed fields render a subtle test tube (`🧪`) glyph on the ticket properties rail, showing real-time computation status and latency.
 - **Pre-Commit Test Execution:** Test custom script logic against sample payloads in real time before committing field definitions to the database.
 
 ![Custom Fields Editor Tier A](images/slice5-custom-fields-editor-tier-a-desktop-1440x900-light.png)
@@ -116,11 +116,7 @@ sequenceDiagram
 ```
 
 1. **Ephemeral Project Tokens:** By default, every script executes using an ephemeral API token scoped strictly to the current **Project**. It cannot read data from other projects or workspace settings.
-2. **Cryptographic Privilege Escalation:** If a script requires broader access (such as reading data across the entire **Workspace** or querying **Server** configuration):
-   - The script must request an escalated token scope.
-   - The UI displays an unmissable administrative warning banner detailing the blast radius.
-   - The escalation must be signed with cryptographic approval by an administrator possessing authority over that target tier.
-   - Scripts can never escalate to Server Admin privileges without explicit multi-factor confirmation.
+2. **Cryptographic Privilege Escalation:** If a script requires broader access (such as reading data across the entire **Workspace** or querying **Server** configuration), the script must request an escalated token scope. The UI displays an unmissable administrative warning banner detailing the blast radius, and the escalation must be signed with cryptographic approval by an administrator possessing authority over that target tier. Scripts can never escalate to Server Admin privileges without explicit multi-factor confirmation.
 
 ![Custom Fields Dual Control Escalation Studio](images/slice5-custom-fields-escalation-dual-control-desktop-1440x900-light.png)
 ![Custom Fields Dual Control Escalation Flow](images/52-custom-fields-dual-control.png)
