@@ -24,6 +24,8 @@ graph TD
     RLSContext --> ForceRLS["PostgreSQL FORCE ROW LEVEL SECURITY Filter"]
 ```
 
+![Workload OIDC Federation Studio](images/slice3-workload-oidc-studio.png)
+
 ---
 
 ## 2. Role-Bound HKDF-HMAC Internal Service Authentication
@@ -99,6 +101,27 @@ sequenceDiagram
 2. **SSRF-Hardened OpenID Discovery:** Provider discovery and JWKS retrieval reuse the secure discovery client, enforcing private IP address blocking (RFC 1918 / RFC 4193), timeout caps, and response size limits.
 3. **Atomic Replay Prevention:** Each OIDC JWT carries a unique token identifier (`jti`). The server executes an atomic PostgreSQL insert into `workload_jti_replays` (`ON CONFLICT DO NOTHING`). If the same `jti` is submitted a second time, the transaction aborts with `401 WORKLOAD_TOKEN_REPLAYED`.
 4. **Subject Pattern & Claim Filtering:** Workload identity policies define glob patterns for the token subject (`sub`), such as `repo:org/repo:ref:refs/heads/main`, alongside mandatory JSON claim subsets (e.g. `{"environment": "production"}`).
+5. **Token Lifetime Cap:** Workload identity tokens enforce an explicit lifetime ceiling (`max_ttl_seconds <= 86400`, default 3,600 seconds / 1 hour), mitigating credential exposure windows.
+
+### Workload Identity Policy Specification
+
+Policies are managed by administrators via `/api/v1/admin/workload-identities` (requires AAL2):
+
+| Attribute | Type & Validation | Description |
+| :--- | :--- | :--- |
+| `name` | String (1 to 120 chars) | Descriptive policy label displayed in admin lists |
+| `description` | String or `None` | Optional markdown description of workload context |
+| `issuer` | Strict HTTPS URL (1 to 500 chars) | OIDC identity provider issuer URL |
+| `client_id` | String (1 to 255 chars) | Expected audience (`aud`) claim in OIDC token |
+| `subject_pattern` | Glob or Regex (1 to 500 chars) | Matching pattern for token `sub` claim |
+| `required_claims_json` | JSON Object | Exact claims required in the OIDC JWT payload |
+| `surface` | `agent` or `docs` | Target MCP surface granted to the federated token |
+| `scopes` | List of Strings | Allowed OAuth scopes (e.g. `["agent", "read:issues"]`) |
+| `allowed_project_ids` | List of UUIDs or `None` | Restricts token access to specific project IDs |
+| `capability_mask` | Integer (`0` to `255`, default `255`) | Monotonic capability ceiling enforced by RLS |
+| `allowed_cidrs` | List of CIDR Strings or `None` | Restricts token exchange to specific IP subnets |
+| `max_ttl_seconds` | Integer (`60` to `86400`, default `3600`) | Maximum lifespan of issued ephemeral token |
+| `is_enabled` | Boolean (`true` / `false`) | Toggles active status of the workload policy |
 
 ---
 
@@ -112,13 +135,15 @@ The `CredentialBoundary` bitmask restricts the maximum capabilities a token can 
 
 | Capability Bit | Bitmask Value | Description & Bound |
 | :--- | :--- | :--- |
-| `READ_ISSUES` | `0x0001` | Read work items and comments within project scope |
-| `WRITE_ISSUES` | `0x0002` | Create and modify issues and work items |
-| `TRANSITION_ISSUES`| `0x0004` | Execute workflow state transitions |
-| `READ_DOCS` | `0x0008` | Access technical documentation and project stickies |
-| `WRITE_DOCS` | `0x0010` | Author and edit documents |
-| `EXECUTE_AGENT` | `0x0020` | Invoke autonomous agent helper routines |
-| `ADMIN_READ` | `0x0040` | Read non-destructive system diagnostics |
+| `DENY_ALL` | `0x0000` (`0`) | Zero privilege; all operations rejected with `INSUFFICIENT_CAPABILITY` |
+| `READ_ISSUES` | `0x0001` (`1`) | Read work items and comments within project scope |
+| `WRITE_ISSUES` | `0x0002` (`2`) | Create and modify issues and work items |
+| `TRANSITION_ISSUES`| `0x0004` (`4`) | Execute workflow state transitions |
+| `READ_DOCS` | `0x0008` (`8`) | Access technical documentation and project stickies |
+| `WRITE_DOCS` | `0x0010` (`16`) | Author and edit documents |
+| `EXECUTE_AGENT` | `0x0020` (`32`) | Invoke autonomous agent helper routines |
+| `ADMIN_READ` | `0x0040` (`64`) | Read non-destructive system diagnostics |
+| `FULL_ADMIN` | `0x00FF` (`255`) | Complete administrative privileges |
 
 When an incoming request is authenticated:
 1. The middleware computes the effective capability set: $\text{Effective} = \text{UserRoleCapabilities} \cap \text{CredentialBoundary}$.
@@ -133,7 +158,7 @@ When an incoming request is authenticated:
 
 ## 5. Practical Implementation Recipes
 
-### GitHub Actions CI/CD Configuration
+### Recipe 1: GitHub Actions CI/CD Configuration
 
 To authenticate a GitHub Actions workflow to the 👍kanban Model Context Protocol (MCP) server without storing permanent secrets:
 
@@ -187,8 +212,56 @@ jobs:
 
 ---
 
+### Recipe 2: GitLab CI/CD Configuration
+
+```yaml
+kanban-automation:
+  stage: test
+  id_tokens:
+    GITLAB_OIDC_TOKEN:
+      aud: https://kanban.example.com
+  script:
+    - |
+      RESPONSE=$(curl -sLS -X POST "https://kanban.example.com/oauth/token" \
+        -H "Content-Type: application/x-www-form-urlencoded" \
+        -d "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+        -d "subject_token=${GITLAB_OIDC_TOKEN}" \
+        -d "subject_token_type=urn:ietf:params:oauth:token-type:jwt" \
+        -d "audience=https://kanban.example.com/mcp/agent")
+      TOKEN=$(echo "${RESPONSE}" | jq -r .access_token)
+      curl -sLS -X POST "https://kanban.example.com/mcp/agent/tools/call" \
+        -H "Authorization: Bearer ${TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d '{"name": "search_tickets", "arguments": {"query": "CI Pipeline", "lod": "summary"}}'
+```
+
+---
+
+### Recipe 3: Kubernetes Projected Service Account Token Configuration
+
+```bash
+# Obtain projected service account token from Kubernetes pod volume
+K8S_TOKEN=$(cat /var/run/secrets/tokens/kanban-audience)
+
+# Exchange projected token with 👍kanban
+RESPONSE=$(curl -sLS -X POST "https://kanban.example.com/oauth/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+  -d "subject_token=${K8S_TOKEN}" \
+  -d "subject_token_type=urn:ietf:params:oauth:token-type:jwt" \
+  -d "audience=https://kanban.example.com/mcp/agent")
+
+ACCESS_TOKEN=$(echo "${RESPONSE}" | jq -r .access_token)
+```
+
+---
+
 ## 6. Visual Reference and Studio Screenshots
 
-![Model Context Protocol Access Studio](images/13-mcp-access-studio.png)
+![Workload OIDC Federation Studio](images/slice3-workload-oidc-studio.png)
+
+![MCP Access Studio Key Minting](images/slice3-mcp-access-studio-mint-modal.png)
+
+![OAuth Client Governance Bulk Purge](images/slice3-oauth-governance-bulk-purge.png)
 
 ![OAuth and Workload Governance Studio](images/42-admin-oauth-governance.png)

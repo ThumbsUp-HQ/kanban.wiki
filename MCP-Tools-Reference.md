@@ -2,30 +2,30 @@
 
 ## Overview
 
-The 👍kanban platform exposes 24 intent-driven Model Context Protocol (MCP) tools across three streamable HTTP surfaces (`2025-06-18` specification). Unlike conventional project management APIs that force agents to coordinate dozens of low-level CRUD endpoints, 👍kanban tools encapsulate multi-step engineering workflows into atomic, type-safe operations.
+The 👍kanban platform exposes 25 intent-driven Model Context Protocol (MCP) tools across three streamable HTTP surfaces (`2025-06-18` specification). Unlike conventional project management APIs that force agents to coordinate dozens of low-level CRUD endpoints, 👍kanban tools encapsulate multi-step engineering workflows into atomic, type-safe operations.
 
 Responses are serialized using `InlineSafeDumper` compact YAML, stripping null values and empty collections to maximize LLM context efficiency and token economy.
 
 ```mermaid
 flowchart TD
     subgraph Surfaces["Three Dedicated MCP Surfaces"]
-        AgentSurf["/mcp/agent (9 Tools)<br/>Token budget: <= 1,850 tokens<br/>Target: Coding & QA Autonomous Agents"]
-        DocsSurf["/mcp/docs (3 Tools)<br/>Token budget: <= 1,300 tokens<br/>Target: Documentation & Knowledge Bots"]
-        AdminSurf["/mcp/admin (12 Tools)<br/>Token budget: <= 2,800 tokens<br/>Target: DevOps & Migration Administrators (AAL2)"]
+        AgentSurf["/mcp/agent (10 Tools) - Token budget: <= 1,850 tokens - Target: Coding & QA Autonomous Agents"]
+        DocsSurf["/mcp/docs (3 Tools) - Token budget: <= 1,300 tokens - Target: Documentation & Knowledge Bots"]
+        AdminSurf["/mcp/admin (12 Tools) - Token budget: <= 2,800 tokens - Target: DevOps & Migration Administrators (AAL2)"]
     end
 
     subgraph LOD["InlineSafeDumper YAML Engine"]
-        Summary["lod='summary'<br/>Keys, titles, states only"]
-        Standard["lod='standard'<br/>Balanced properties & assignees"]
-        Full["lod='full'<br/>Exhaustive body, history & links"]
+        Summary["lod='summary' - Keys, titles, states only"]
+        Standard["lod='standard' - Balanced properties & assignees"]
+        Full["lod='full' - Exhaustive body, history & links"]
     end
 
     Surfaces --> LOD
 ```
 
-![MCP Access Studio and Scoped Token Governance](images/13-mcp-access-studio.png)
+![MCP Access Studio and Scoped Token Minting](images/slice3-mcp-access-studio-mint-modal.png)
 
-![MCP Level of Detail Tiers Studio](images/21-mcp-lod-tiers-studio.png)
+![MCP Config Snippet and Client Onboarding](images/slice3-mcp-config-snippet-modal.png)
 
 ---
 
@@ -146,6 +146,15 @@ Dedicated to autonomous coding agents, test runners, and QA bots. Bounded strict
 - **Optional Parameters:**
   - `action` (string): `create` (default) or `remove`.
 - **CLI Example:** `kanban-cli-agent link_objects --source=KAN-19 --target=KAN-25 --link-type="relates_to"`
+
+### 10. `update_workpad`
+- **Description:** Update intermediate agent workpad notes, scratchpads, and execution progress on an active ticket.
+- **Required Parameters:**
+  - `identifier` (string): Ticket key or UUID.
+  - `body_markdown` (string): Markdown content for the workpad.
+- **Optional Parameters:**
+  - `revision` (integer): Concurrency lock revision number.
+- **CLI Example:** `kanban-cli-agent update_workpad --identifier=KAN-19 --body-markdown="### In-Flight Findings\n- Root cause isolated"`
 
 ---
 

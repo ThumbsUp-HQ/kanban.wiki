@@ -107,6 +107,8 @@ The Multi-Card Authentication Studio (`/admin/auth`) configures enterprise ident
 ## 6. MCP Access Studio
 The MCP Access Studio (`/settings/mcp` or `/admin/mcp`) manages Model Context Protocol API tokens, Level of Detail (LOD) defaults, and rate limits.
 
+![MCP Access Studio and Key Minting Modal](images/slice3-mcp-access-studio-mint-modal.png)
+
 
 ### MCP Access Studio Configuration Table
 
@@ -119,13 +121,68 @@ The MCP Access Studio (`/settings/mcp` or `/admin/mcp`) manages Model Context Pr
 | `rate_limit_rpm` | Maximum allowed tool invocations per minute | Integer between 10 and 600 | 120 | Protects database connection pool from runaway autonomous agent loops |
 | `expires_at` | Expiration timestamp for the API key | ISO-8601 Timestamp or `None` | 90 days from creation | Expired keys reject calls with `401 UNAUTHORIZED` |
 | `destructive_gate` | Enables two-stage confirmation for destructive operations | Boolean (`true` / `false`) | `true` | Requires short-lived confirmation token before permanent deletions |
-| `capability_mask` | Operational capability bitmask ceiling | Integer bitmask (1=View, 3=Comment, 31=Member, 255=Admin) | 255 (Full) | Monotonic `CredentialBoundary` ceiling; mask 1 restricts scopes to `${surface}:read` |
+| `capability_mask` | Operational capability bitmask ceiling | Integer bitmask (0 to 255, 0=Deny-All, 1=Read-Only, 31=Standard, 255=Admin) | 255 (Full) | Monotonic `CredentialBoundary` ceiling; mask 0 rejects all tools with `INSUFFICIENT_CAPABILITY` |
 | `allowed_cidrs` | Subnet IP allowlist for incoming MCP invocations | Comma or whitespace separated IPv4/IPv6 CIDRs | None (Allow all) | Rejects calls originating outside specified subnets with `403 FORBIDDEN_CIDR` |
+| `scope_tier` | Tenancy authorization scope boundary | `project`, `workspace`, `global`, `personal` | `project` | Restricts object graph access to specified tenant boundary |
+| `role` | Identity persona bound to minted key | `personal`, `service_bot` | `personal` | Service bot keys enforce strict service account RLS boundaries |
+
+![Connect OAuth App Modal](images/slice3-connect-oauth-modal.png)
+
+### Setting-by-Setting Technical Paragraphs
+
+- **`surface_type`:** Selects the target streamable MCP endpoint. `/mcp/agent` exposes 10 execution and QA tools with a strict token ceiling of <= 1,850 tokens. `/mcp/docs` exposes 3 knowledge and documentation tools capped at <= 1,350 tokens. `/mcp/admin` exposes 12 governance and lifecycle tools capped at <= 2,800 tokens, requiring AAL2 administrative credentials.
+- **`key_name`:** Human-readable label assigned to the key during creation (1 to 64 characters). Surfaced in audit log feeds, active session inspectors, and the visual key management table to identify the calling entity or developer machine.
+- **`token_prefix`:** Standardized 7-character prefix assigned automatically based on surface type and privilege. Keys bound to `/mcp/agent` use `kb_agt_*`, documentation keys use `kb_doc_*`, and administrative keys use `kb_adm_*`. Allows fast static routing and early denial before database lookup.
+- **`lod_tier`:** Default Level of Detail returned in search and read responses. `summary` returns bare identifiers and titles (~40 tokens), `standard` provides descriptions and assignees (~200 tokens), and `full` returns complete object graphs, comment feeds, and activity manifests.
+- **`rate_limit_rpm`:** Configurable per-key sliding-window rate limit (10 to 600 requests per minute, default 120). Protects PostgreSQL connection pools and worker queues from runaway autonomous agent recursion loops. Exceeding callers receive `429 TOO_MANY_REQUESTS`.
+- **`expires_at`:** Key expiration timestamp. The UI offers presets for 30 days, 60 days, 90 days (default), 1 year, and `Unlimited`. Selecting `Unlimited` triggers an explicit security risk warning checkbox that must be acknowledged before the key can be minted. Expired keys are rejected with `401 UNAUTHORIZED`.
+- **`destructive_gate`:** Master safety switch governing dangerous mutations. When enabled on `/mcp/admin`, irreversible deletions (`destructive_lifecycle`) require a two-stage confirmation protocol: requesting a blast-radius summary and receiving a short-lived cryptographic confirmation token, then explicitly confirming execution with that token.
+- **`capability_mask`:** Monotonic 8-bit integer capability bitmask ceiling (0 to 255). A value of `0` creates a deny-all key where all tool calls are rejected with `isError: true` (`INSUFFICIENT_CAPABILITY`). A value of `1` restricts scopes to read-only (`${surface}:read`), `31` grants standard member permissions, and `255` enables full administrative execution. Enforced via PostgreSQL `SET LOCAL app.credential_boundary`.
+- **`allowed_cidrs`:** Optional network boundary allowlist containing comma- or whitespace-separated IPv4 or IPv6 subnets (e.g. `127.0.0.1/32`, `192.168.1.0/24`). Requests originating outside allowed CIDR blocks are rejected immediately with HTTP 403 `FORBIDDEN_CIDR`.
+- **`scope_tier`:** Binds the minted token to a specific tenant boundary: `personal` (bound to current user), `project` (scoped to a single project key like `KAN`), `workspace` (scoped to all projects in workspace), or `global` (cross-workspace server scope). Project-scoped keys cannot query or mutate tickets in adjacent projects.
+- **`role`:** Selects between `personal` (executing on behalf of an authenticated human user) and `service_bot` (executing as an autonomous background bot). Service bot keys execute under dedicated service accounts with explicit RLS principal contexts.
+
+![MCP Config Snippet and Client Onboarding Modal](images/slice3-mcp-config-snippet-modal.png)
+
+### Connect OAuth App and Client Snippets Modals
+
+- **Connect OAuth App Modal:** Provides one-click visual integration guides and connection snippets for external AI tools:
+  - **Gemini App:** Generates direct OAuth Resource URLs for Google Gemini Connected Apps (`gemini.google.com -> Settings -> Connected Apps -> Add Custom MCP Server`).
+  - **Claude Code & Desktop:** Emits standard `claude_desktop_config.json` stanzas and `claude mcp add` CLI commands.
+  - **VS Code & Cursor:** Emits `mcpServers` configuration blocks with automatic SSE endpoint binding.
+  - **Antigravity CLI:** Emits `agy mcp add kanban <url> --auth oauth` commands.
+  - **OpenAI Codex:** Emits `codex mcp add kanban <url> --auth oauth` commands.
+- **MCP Config Snippet Modal:** Generates copy-paste configuration snippets for newly minted static API keys across Claude Code, Cursor, Gemini CLI, Antigravity, and OpenAI Codex. Includes a write-only custody warning reminding operators that secrets will never be displayed again.
+
+![Workload OIDC Federation Studio](images/slice3-workload-oidc-studio.png)
+
+### Workload Identity Federation Studio (`/admin/workload-identities`)
+
+The Workload Identity Federation Studio allows administrators to author and manage RFC 8693 token exchange policies for headless CI/CD runners:
+
+| Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
+| :--- | :--- | :--- | :--- | :--- |
+| `name` | Descriptive policy identifier | String (1 to 120 characters) | Required | Displayed in workload policy table and audit ledger |
+| `issuer` | OpenID Connect token issuer URL | Strict HTTPS URL (1 to 500 characters) | Required | Validates incoming JWT `iss` claim; plaintext HTTP rejected |
+| `client_id` | Expected audience claim | String (1 to 255 characters) | Required | Matches incoming JWT `aud` claim |
+| `subject_pattern` | Subject matching pattern | Glob or Regex (1 to 500 characters) | Required | Matches incoming JWT `sub` claim (e.g. `repo:org/repo:*`) |
+| `required_claims_json` | Exact claim match constraints | JSON Object | `{}` | Enforces additional claims (e.g. `{"environment": "production"}`) |
+| `surface` | Target MCP surface | `agent` or `docs` | `agent` | Determines which MCP endpoint the federated token can invoke |
+| `capability_mask` | Capability bitmask ceiling | Integer between 0 and 255 | 255 | Monotonic capability ceiling enforced by RLS |
+| `max_ttl_seconds` | Lifespan of issued ephemeral token | Integer between 60 and 86400 seconds | 3600 (1 hour) | Limits exposure window of federated workload credentials |
+| `is_enabled` | Policy active toggle | Boolean (`true` / `false`) | `true` | Disabled policies immediately reject token exchange |
+
+- **Built-in Presets:** The Studio provides one-click presets for common automated environments:
+  - **GitHub Actions:** Pre-fills issuer `https://token.actions.githubusercontent.com` and pattern `repo:org/repo:ref:refs/heads/main`.
+  - **GitLab CI:** Pre-fills issuer `https://gitlab.com` and pattern `project_path:group/project:ref_type:branch:ref:main`.
+  - **Kubernetes:** Pre-fills in-cluster issuer `https://kubernetes.default.svc.cluster.local` and pattern `system:serviceaccount:default:runner`.
 
 ---
 
 ## 7. OAuth 2.1 Governance Studio
-The OAuth 2.1 Governance Studio (`/admin/oauth`) registers client applications, enforces PKCE code challenges, and configures token lifetimes.
+The OAuth 2.1 Governance Studio (`/admin/oauth`) registers client applications, enforces PKCE code challenges, configures token lifetimes, and manages client revocation.
+
+![OAuth Client Governance Studio Bulk Purge](images/slice3-oauth-governance-bulk-purge.png)
 
 
 ### OAuth 2.1 Governance Studio Configuration Table
@@ -134,11 +191,42 @@ The OAuth 2.1 Governance Studio (`/admin/oauth`) registers client applications, 
 | :--- | :--- | :--- | :--- | :--- |
 | `client_name` | Name of the integrating client application | String (1 to 128 characters) | Required | Displayed on user authorization consent screens |
 | `client_id` | Unique OAuth client identifier | String prefixed with `kb_client_` | Auto-generated | Public application key used during authorization code flow |
+| `client_type` | Client confidentiality tier | `public`, `confidential` | `public` | Confidential clients require client secret authentication |
+| `auth_method` | Client authentication method | `none`, `client_secret_post`, `client_secret_basic` | `none` for public | Governs how client verifies identity at token endpoint |
 | `redirect_uris` | Allowed callback URLs for authorization codes | List of strict HTTPS URLs (localhost allowed for dev) | Required | Exact string matching enforced; wildcards strictly forbidden |
 | `pkce_enforced` | Proof Key for Code Exchange requirement | Mandatory `S256` challenge | `S256` | Rejects plaintext code challenges; mitigates authorization code interception |
-| `allowed_scopes` | List of privilege scopes client can request | `agent`, `docs`, `admin`, `read:issues`, `write:issues` | `agent` | Token capability bitmask cannot exceed granted scopes |
+| `allowed_scopes` | List of privilege scopes client can request | `agent`, `docs`, `admin`, `admin:read`, `admin:write`, `admin:destructive`, `read:issues`, `write:issues` | `agent` | Token capability bitmask cannot exceed granted scopes |
 | `access_token_ttl` | Lifetime of minted access tokens | Integer seconds (300 to 86400) | 3600 (1 hour) | Ephemeral lifetime limiting blast radius of token leakage |
 | `refresh_token_ttl` | Lifetime of rotating refresh tokens | Integer seconds (86400 to 2592000) | 2592000 (30 days) | Refresh tokens rotate upon use; reused tokens revoke family |
+| `max_state_len` | Maximum length of OAuth state parameter | 4096 characters | 4096 | Supports large serialized state payloads required by Google Gemini |
+| `status_filter` | Filter tabs for client lifecycle view | `all`, `active`, `suspended`, `revoked` | `all` | Isolates active integrations from suspended or revoked clients |
+
+![OAuth Client Governance Studio Paginated 500 Clients](images/slice3-oauth-governance-paginated-500.png)
+
+### Setting-by-Setting Technical Paragraphs
+
+- **`client_name`:** Human-readable title of the client application (1 to 128 characters). Displayed prominently to users on authorization consent screens and within the administrative governance directory.
+- **`client_id`:** Unique identifier generated upon client registration, prefixed with `kb_client_`. Serves as the public identifier across OAuth 2.1 authorization and device authorization flows.
+- **`client_type`:** Distinguishes between `public` clients (single-page applications, native desktop tools like Cursor or Claude Desktop, and CLI binaries that cannot safeguard secrets) and `confidential` clients (backend server applications capable of storing secrets securely).
+- **`auth_method`:** Defines the client authentication mechanism used at `/oauth/token`. Public clients use `none` with mandatory PKCE `S256`. Confidential clients use `client_secret_post` (secret in POST body) or `client_secret_basic` (HTTP Basic authentication header).
+- **`redirect_uris`:** Exact list of authorized redirect callback URIs. Every entry must be a valid HTTPS URL, with `http://localhost` and `http://127.0.0.1` permitted exclusively for local development and desktop tools. Wildcards and open redirect patterns are strictly rejected.
+- **`pkce_enforced`:** Enforces Proof Key for Code Exchange (RFC 7636). 👍kanban requires `code_challenge_method = S256` for all authorization code flows. Plain code challenges (`code_challenge_method = plain`) are rejected with `400 invalid_request`.
+- **`allowed_scopes`:** Space- or comma-delimited list of privilege scopes available to the client: `agent` (general execution), `docs` (documentation), `admin` (administrative operations), `admin:read` (read-only diagnostics), `admin:write` (configuration updates), `admin:destructive` (deletion tools), `read:issues`, and `write:issues`.
+- **`access_token_ttl`:** Lifetime in seconds of minted access tokens (configurable from 300 to 86,400 seconds, default 3,600 seconds / 1 hour). Minimizes the window of exposure if a bearer token is intercepted.
+- **`refresh_token_ttl`:** Lifetime in seconds of refresh tokens (86,400 to 2,592,000 seconds, default 30 days). Refresh tokens rotate upon every exchange; if a previously used refresh token is presented, the entire token family is revoked to prevent replay attacks.
+- **`max_state_len`:** Defines the maximum permitted length of the OAuth `state` parameter (4,096 characters). Specifically engineered to accommodate complex serialized routing and nonce payloads generated by Google Gemini and enterprise identity gateways. Requests exceeding 4,096 characters are rejected with HTTP 400.
+- **`status_filter`:** Filters displayed clients in the Governance Studio across four lifecycle states: `all` (complete registry), `active` (operational clients), `suspended` (temporarily blocked from token exchange), and `revoked` (permanently disabled).
+
+![Device Activation Page](images/slice3-device-activate-page.png)
+
+### RFC 8628 `/activate` Device Flow and Bulk Purge
+
+- **RFC 8628 `/activate` Device Authorization Flow:** For terminal agents and CLI tools unable to host local redirect servers, 👍kanban implements RFC 8628 device authorization:
+  - **Initiation:** The CLI calls `POST /oauth/device/authorize` with `client_id` and target `resource` (e.g. `https://kanban.example.com/mcp/agent`).
+  - **User Code Formatting:** The server issues an 8-character `user_code` formatted in hyphenated Base20 (`XXXX-XXXX`) using charset `BCDFGHJKLMNPQRSTVWXZ` (excluding vowels `A,E,I,O,U` to avoid offensive words and numbers `0-9` to eliminate visual ambiguity).
+  - **Activation Interface:** The developer visits `/activate`, enters the code, reviews the requested resource and scopes, selects permitted projects, satisfies AAL2 step-up if administrative scopes are requested, and approves the session.
+  - **Token Exchange:** The CLI polls `POST /oauth/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code` at the configured interval (default 5s) until approval completes, receiving an ephemeral scoped MCP access token.
+- **Single-Transaction Bulk DCR Client Purge:** High-volume test suites and dynamic client registration can create hundreds of orphaned client rows. The Governance Studio includes a **Purge Stale Clients** action (`POST /api/v1/admin/oauth-clients/bulk-delete`). The backend identifies all public DCR clients with zero active grants and zero refresh tokens, deleting up to thousands of stale records in a single atomic database transaction while preserving active production integrations intact.
 
 ---
 
