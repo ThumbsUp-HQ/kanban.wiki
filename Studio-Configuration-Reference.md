@@ -106,7 +106,7 @@ The Multi-Card Authentication Studio (`/admin/auth`) and Granular RBAC Policy Bu
 | `google_oauth_json` | Google Cloud Console client secret JSON | Valid JSON string (up to 32,768 characters) | None | Quick-import payload automatically parsed and verified by backend |
 
 
-### Active Directory and LDAPS / StartTLS Configuration Table
+### Active Directory and LDAPS Configuration Table
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
