@@ -62,11 +62,11 @@ The platform provides first-class support for cloud, local air-gapped, CLI-piped
 
 | Provider Key | Primary Use Cases | Streaming Support | Function / Tool Calling | Network Boundary |
 | :--- | :--- | :---: | :---: | :--- |
-| **`gemini`** | Large context specs, vision, reasoning | Yes | Yes (Native Function Calling) | `egress_llm_net` |
-| **`openai`** | Complex planning, synthesis, code review | Yes | Yes (Native JSON Schema) | `egress_llm_net` |
-| **`ollama`** | Air-gapped workstations, strict data privacy | Yes | Yes (Model dependent) | `data_net` / local |
-| **`cli_pipe`** | Deterministic CI agents, bash-less execution | No (Batch) | Pipe JSON protocol | `sandbox_net` (nsjail) |
-| **`remote_runner`** | Forensic code audits, Playwright test gates | Yes (WSS) | Streamable RPC | Dedicated mTLS |
+| `gemini` | Large context specs, vision, reasoning | Yes | Yes (Native Function Calling) | `egress_llm_net` |
+| `openai` | Complex planning, synthesis, code review | Yes | Yes (Native JSON Schema) | `egress_llm_net` |
+| `ollama` | Air-gapped workstations, strict data privacy | Yes | Yes (Model dependent) | `data_net` / local |
+| `cli_pipe` | Deterministic CI agents, bash-less execution | No (Batch) | Pipe JSON protocol | `sandbox_net` (nsjail) |
+| `remote_runner` | Forensic code audits, Playwright test gates | Yes (WSS) | Streamable RPC | Dedicated mTLS |
 
 ---
 
@@ -153,9 +153,9 @@ The Token Budget Modal (`AiBudgetModal.tsx`) provides granular control over orga
 ![Token Budget Modal - Hard AI Freeze](images/slice2-ai-budget-modal-freeze.png)
 
 ### Token Cap Policies:
-- **Enforced Cap (`cap-mode-enforce-btn`):** Administrators define a monthly token quota (e.g. 1,000,000, 5,000,000, 25,000,000, or 100,000,000 tokens via quick presets). Once `tokens_used >= token_cap`, subsequent reservations fail closed with `BudgetExceeded`, and Sparkle FIM completions return status `budget`.
-- **Hard AI Freeze (`preset-budget-0-freeze-btn`):** Setting `token_cap = 0` immediately halts all model queries and agent transition checks for that provider. It serves as an instant financial circuit breaker.
-- **Unlimited Quota (`cap-mode-unlimited-btn`):** Sets the internal ceiling to `10_000_000_000` tokens, tracking ledger consumption without automated cutoffs.
+- **Enforced Cap** (`cap-mode-enforce-btn`): Administrators define a monthly token quota (e.g. 1,000,000, 5,000,000, 25,000,000, or 100,000,000 tokens via quick presets). Once `tokens_used >= token_cap`, subsequent reservations fail closed with `BudgetExceeded`, and Sparkle FIM completions return status `budget`.
+- **Hard AI Freeze** (`preset-budget-0-freeze-btn`): Setting `token_cap = 0` immediately halts all model queries and agent transition checks for that provider. It serves as an instant financial circuit breaker.
+- **Unlimited Quota** (`cap-mode-unlimited-btn`): Sets the internal ceiling to `10_000_000_000` tokens, tracking ledger consumption without automated cutoffs.
 
 ---
 
@@ -218,9 +218,9 @@ When configuring autonomous agents in `AgentDefinitionEditorDrawer.tsx`, adminis
 
 | Mode | Allowed Values | Default | Operational & Security Boundary |
 | :--- | :--- | :--- | :--- |
-| **`none`** | Zero filesystem access | `none` | Agent operates purely on ticket metadata, comments, and in-app documents without cloning or mounting code. |
-| **`ro_mount`** | Read-Only Mount | None | Mounts the Git repository strictly read-only within the execution container (`CLONE_NEWNS`). Ideal for forensic QA and static code review. |
-| **`ephemeral_clone`** | Isolated Git Clone | None | Creates an ephemeral clone in an isolated tmpfs directory. Discarded immediately upon job completion; prevents persistent repo poisoning. |
+| `none` | Zero filesystem access | `none` | Agent operates purely on ticket metadata, comments, and in-app documents without cloning or mounting code. |
+| `ro_vfs_mount` | Read-Only VFS Mount | None | Mounts the Git repository strictly read-only within the execution container (`CLONE_NEWNS`). Ideal for forensic QA and static code review. |
+| `bare_git_tools` | Bare Git Read-Only Tools | None | Provides read-only bare Git inspection tools in an isolated tmpfs directory. Prevents repo modification while permitting fast commit, diff, and tree inspection. |
 
 ---
 
@@ -264,7 +264,7 @@ sequenceDiagram
 
 ### Runner Infrastructure and Protocol Security
 
-- **Dedicated Port `:8444` and Proof-of-Possession Handshake:** Distributed runners connect exclusively over dedicated mutual TLS port `:8444`. Port `:8444` rejects standard HTTP requests and unauthenticated TLS handshakes, demanding a valid X.509 client certificate verified via a cryptographic Proof-of-Possession (PoP) challenge format: `kb-runner-pop-v1:{runner_id}:{nonce}:{cert_sha256}`.
+- **Dedicated Port :8444 and Proof-of-Possession Handshake:** Distributed runners connect exclusively over dedicated mutual TLS port `:8444`. Port `:8444` rejects standard HTTP requests and unauthenticated TLS handshakes, demanding a valid X.509 client certificate verified via a cryptographic Proof-of-Possession (PoP) challenge format: `kb-runner-pop-v1:{runner_id}:{nonce}:{cert_sha256}`.
 - **Single-Use Enrollment Token (Max 15-Minute TTL):** When an administrator clicks `+ Mint Runner Token` in `/admin/agent-runners` (requiring AAL2 step-up authentication), the orchestrator mints an ephemeral enrollment token valid for at most 15 minutes (900 seconds). Upon first enrollment or expiration, the token is permanently invalidated.
 - **Unprivileged Non-Root Daemon Execution:** The daemon runs as a standard unprivileged user. Generated key material enforces strict POSIX file permissions:
   - State directory: `0o700` (`drwx------`)
@@ -336,9 +336,9 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 | **Local Ollama Reasoning** (`nemotron-3-super:latest`) | `45000` (Extended) | `approve` (`Done`) | `31,940 ms` | `reject` (`In Progress`) | `26,502 ms` | Heavy reasoning models (`<think>` tags stripped) should use `45000`-`60000 ms`. |
 
 ### Choosing a Cutoff Timeout
-- **Fast Cloud Models (`gpt-4o-mini`, `gemini-2.5-flash-lite`):** `15000` to `20000` ms.
-- **Local 2B-4B Edge Models (`gemma4:e2b`, `gemma3:4b`, `granite3.3:2b`):** `25000` to `35000` ms (covers occasional model reload or shared VRAM).
-- **Heavy Reasoning Models (`nemotron-3-super:latest`, `deepseek-r1`):** `45000` to `60000` ms, or pair with a strict `5000`-`10000` ms cutoff on latency-sensitive columns so stuck calls fail closed immediately.
+- **Fast Cloud Models** (`gpt-4o-mini`, `gemini-2.5-flash-lite`): `15000` to `20000` ms.
+- **Local 2B-4B Edge Models** (`gemma4:e2b`, `gemma3:4b`, `granite3.3:2b`): `25000` to `35000` ms (covers occasional model reload or shared VRAM).
+- **Heavy Reasoning Models** (`nemotron-3-super:latest`, `deepseek-r1`): `45000` to `60000` ms, or pair with a strict `5000`-`10000` ms cutoff on latency-sensitive columns so stuck calls fail closed immediately.
 
 ---
 
@@ -347,10 +347,7 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 ### Guide A: Configuring Gemini, OpenAI and Air-Gapped Ollama Providers
 1. Open the AI Providers Studio at `/admin/ai` (or workspace settings at `/workspaces/{ws}/settings`).
 2. Click `+ Register Provider` (`register-provider-btn`) to open the `AiProviderEditorDrawer`.
-3. Choose the provider preset or set `provider_kind`:
-   - **Google Gemini:** Click the `Gemini` preset (`preset-gemini-btn`), enter display name `Google Gemini Workspace`, base URL `https://generativelanguage.googleapis.com`, paste your API key, click `Probe Models` (`probe-models-btn`) to populate the model list (`gemini-2.5-flash`, `gemini-2.5-pro`), and set timeout ceiling (`15000` to `20000` ms).
-   - **OpenAI / Compatible:** Click `OpenAI` preset (`preset-openai-btn`), enter display name, base URL `https://api.openai.com/v1`, paste your API key, and probe or select models (`gpt-4o`, `gpt-4o-mini`).
-   - **Local Ollama:** Click `Ollama` preset (`preset-ollama-btn`), enter display name `Local Ollama Runtime`, base URL `http://127.0.0.1:11434`, residency tier `local_only`, and click `Probe Models` to discover locally hosted models (`llama3.2:latest`, `qwen2.5-coder:latest`). API key is optional for local runtimes.
+3. Choose the provider preset or set `provider_kind`: for Google Gemini, click `Gemini` preset (`preset-gemini-btn`), enter display name `Google Gemini Workspace`, base URL `https://generativelanguage.googleapis.com`, paste API key, click `Probe Models` (`probe-models-btn`) to populate the model list (`gemini-2.5-flash`, `gemini-2.5-pro`), and set timeout ceiling (`15000` to `20000` ms). For OpenAI / Compatible, click `OpenAI` preset (`preset-openai-btn`), enter display name, base URL `https://api.openai.com/v1`, paste API key, and probe or select models (`gpt-4o`, `gpt-4o-mini`). For Local Ollama, click `Ollama` preset (`preset-ollama-btn`), enter display name `Local Ollama Runtime`, base URL `http://127.0.0.1:11434`, residency tier `local_only`, and click `Probe Models` to discover locally hosted models (`llama3.2:latest`, `qwen2.5-coder:latest`). API key is optional for local runtimes.
 4. Expand `Advanced Settings` (`advanced-settings-details`) to adjust temperature (default `0.7`), top-p (default `1.0`), max tokens (default `4096`), and optional mTLS client certificates.
 5. Click `Save Provider` (`save-provider-btn`).
 6. Reorder failover priority stack using drag handles or Up/Down buttons (`move-up-btn-{id}`, `move-down-btn-{id}`). The system attempts providers in priority order, falling back cleanly on timeouts or HTTP 5xx errors.
@@ -358,29 +355,20 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 
 ### Guide B: Setting Monthly Token Caps and Budget Halting
 1. In `/admin/ai`, locate the target provider card and click `Token Budget` (`manage-budget-btn-{id}`) to open the `AiBudgetModal`.
-2. Select the budget mode:
-   - **Set Token Cap (`cap-mode-enforce-btn`):** Select period `monthly` and enter an integer token allowance, or select a preset: `1M`, `5M`, `25M`, or `100M Tokens`.
-   - **Unlimited Quota (`cap-mode-unlimited-btn`):** Sets the internal cap to `10_000_000_000` tokens, tracking ledger consumption without automated cutoffs.
-   - **Hard AI Freeze (`preset-budget-0-freeze-btn`):** Sets the monthly cap to `0`. A prominent warning alerts the administrator: setting cap to 0 immediately blocks all completion and agent transition requests with `BudgetExceeded`, and Sparkle FIM completions return status `budget`.
+2. Select the budget mode: choose Set Token Cap (`cap-mode-enforce-btn`) with monthly period and an integer token allowance or preset (`1M`, `5M`, `25M`, `100M Tokens`); choose Unlimited Quota (`cap-mode-unlimited-btn`) for an internal cap of `10_000_000_000` tokens; or choose Hard AI Freeze (`preset-budget-0-freeze-btn`) to set monthly cap to `0`, immediately blocking all completion and agent transition requests with `BudgetExceeded` (Sparkle FIM completions return status `budget`).
 3. Click `Save Budget` (`save-budget-btn`).
 4. The studio displays real-time progress bars indicating token consumption against the configured ceiling.
 
 ### Guide C: Managing Workspace and Project Autonomous Agents
 1. Navigate to Agent Definitions Studio at `/admin/agents` (or project settings `/projects/{proj}/settings/agents`).
 2. Click `+ Register Agent` (`register-agent-btn`) to open the `AgentDefinitionEditorDrawer`.
-3. Fill in agent metadata:
-   - **Slug:** Lowercase alphanumeric string with hyphens (e.g. `reality-checker`, `security-auditor`).
-   - **Display Name:** Descriptive name displayed on ticket assignment cards and activity streams.
-   - **Harness Kind:** Select `in_app_sdk` (in-process LLM provider), `cli_pipe` (zero-shell Linux sandbox), or `remote_runner` (distributed mTLS worker).
-4. Configure harness specifics:
-   - For `in_app_sdk`, select `provider_kind` (`gemini`, `openai`, `ollama`) and `model_id`.
-   - For `cli_pipe`, select pre-approved binary (`agy` or `codex`) and CLI args (`["-p"]`).
-   - For `remote_runner`, select target pool slug (`default`).
-5. Select `repository_access` mode (`none`, `ro_mount`, `ephemeral_clone`) and check allowed MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`, `add_comment`).
+3. Fill in agent metadata including slug (lowercase alphanumeric string with hyphens, e.g. `reality-checker`, `security-auditor`), display name, and harness kind (`in_app_sdk`, `cli_pipe`, or `remote_runner`).
+4. Configure harness specifics: for `in_app_sdk`, select `provider_kind` (`gemini`, `openai`, `ollama`) and `model_id`; for `cli_pipe`, select pre-approved binary (`agy` or `codex`) and CLI args (`["-p"]`); for `remote_runner`, select target pool slug (`default`).
+5. Select `repo_access_mode` (`none`, `ro_vfs_mount`, `bare_git_tools`) and check allowed MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`, `add_comment`).
 6. Enter System Instructions in Markdown directing agent persona and verification rules.
 7. Set timeout (`timeout_ms`, default 60000ms, up to 300000ms / 300s).
 8. Click `Save Agent` (`save-agent-btn`).
-9. Click `Validate` (`validate-agent-btn-{id}`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (1. Rendered Context, 2. Tool Trace, 3. Latency & Tokens, 4. Schema & Policy Status).
+9. Click `Validate` (`validate-agent-btn-{id}`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (`=== 1. RENDERED CONTEXT ===`, `=== 2. TOOL TRACE ===`, `=== 3. LATENCY & TOKENS ===`, `=== 4. SCHEMA & POLICY STATUS ===`).
 
 ### Guide D: Enrolling Non-Root mTLS Runners
 1. Navigate to Remote Runners Studio at `/admin/agent-runners`.
@@ -393,11 +381,7 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
      --token-stdin \
      --pool default
    ```
-5. On the runner host, execute the enrollment command as a standard non-root user. The runner daemon:
-   - Generates an EC P-256 private key and CSR (`CN=worker.internal.test`).
-   - Posts CSR to `/api/v1/agent-runners/enroll` with the single-use token.
-   - Receives signed client certificate (`O=👍kanban Remote Runner Node`).
-   - Persists state under strict POSIX file permissions: state directory `0o700` (`drwx------`), `client.key` `0o600`, `ca.pem` `0o600`, and `client.crt` `0o644`.
+5. On the runner host, execute the enrollment command as a standard non-root user. The runner daemon generates an EC P-256 private key and CSR (`CN=worker.internal.test`), posts the CSR to `/api/v1/agent-runners/enroll` with the single-use token, receives the signed client certificate (`O=👍kanban Remote Runner Node`), and persists state under strict POSIX file permissions: state directory `0o700` (`drwx------`), `client.key` `0o600`, `ca.pem` `0o600`, and `client.crt` `0o644`.
 6. Start the daemon with `uv run kanban-agent-runner run --state-dir ~/.kanban-runner`.
 7. The runner connects to dedicated mTLS port `:8444` (or WebSocket `/api/v1/agent-runners/ws`), solves the cryptographic Proof-of-Possession challenge `kb-runner-pop-v1:{runner_id}:{nonce}:{cert_sha256}`, and enters `online` state.
 8. To revoke a runner, click `Revoke Runner` (`POST /api/v1/admin/agent-runners/{id}:revoke`). Reconnection attempts with the revoked certificate are immediately rejected with HTTP 403 Forbidden.
