@@ -139,7 +139,7 @@ flowchart TD
 
 ### Key Provider Governance Features:
 1. **Write-Only API Key Custody:** API keys are submitted over encrypted TLS, stored encrypted in the database using envelope encryption, and never echoed back to the browser. The editor drawer contains 0 password inputs (`input[type="password"]`), completely eliminating DOM password sniffing.
-2. **Enterprise Air-Gap Mode:** When activated (`air_gap_mode: true`), all cloud egress to external AI services is blocked at the network layer. Only local, on-premise runtimes (such as Ollama) are authorized for completions. Cloud provider creation and probing attempts return HTTP 409 `AIR_GAP_EGRESS_DENIED`.
+2. **Enterprise Air-Gap Mode:** When activated (`air_gap_mode: true`), all cloud egress to external AI services is blocked at the network layer. Only local, on-premise runtimes (such as Ollama) are authorized for completions. Cloud provider creation and update requests return HTTP 409 `AIR_GAP_EGRESS_DENIED`, while model probing and connection test endpoints return HTTP 200 OK with `{"ok": false, "error_code": "AIR_GAP_EGRESS_DENIED", ...}`.
 3. **Monthly Token Budgets & Ledgers:** Each provider configuration enforces monthly input/output token caps with automated rollover and audit ledger accounting.
 
 ---
@@ -169,7 +169,7 @@ Sampling parameters calibrate model behavior across deterministic verification g
 | `top_p` | `provider-top-p-input` | `0.0` to `1.0` | `1.0` | Nucleus sampling threshold pruning low-probability tokens from generation. |
 | `max_tokens` | `provider-max-tokens-input` | `1` to `128000` | `4096` | Upper bound on generation tokens for completion and reasoning traces. |
 | `timeout_ms` | `provider-timeout-ms-input` | `1000` to `300000` ms | `30000` ms | Hard ceiling on provider HTTP requests. Maximum 300s reasoning ceiling. |
-| `mtls_cert_pem` | `provider-mtls-cert-input` | PEM Certificate | Empty | Optional client certificate for mutual TLS provider connections. |
+| `mtls_client_cert_pem` | `provider-mtls-cert-input` | PEM Certificate | Empty | Optional client certificate for mutual TLS provider connections. |
 
 ---
 
@@ -180,7 +180,7 @@ Administrators author and manage autonomous agent personas, tool permissions, an
 ```mermaid
 flowchart LR
     subgraph AgentDefFlow["Agent Definition & Validation Lifecycle"]
-        Def["Agent Definition - Name, Slug, Model, Prompt Template"] --> Scope["Tool Allowlist Scoping - Permitted MCP Tools (read_ticket, add_comment, etc.)"]
+        Def["Agent Definition - Name, Slug, Model, Prompt Template"] --> Scope["Tool Allowlist Scoping - Permitted MCP Tools (read_ticket, search_tickets, etc.)"]
         Scope --> Modal["Validation Modal (/admin/agents) - Simulate test prompt against agent schema"]
         Modal --> Verdict{"Validation Passes?"}
         Verdict -->|Yes| Active["Registered as Active Agent Principal"]
@@ -203,7 +203,7 @@ flowchart LR
 ### Definition Capabilities:
 - **Role and Model Mapping:** Bind specific personas (such as `reality-checker`, `security-auditor`, `code-reviewer`) to optimal models (Gemini 2.5 Flash, GPT-4o, DeepSeek-R1).
 - **Harness Selection:** Select `in_app_sdk` (in-process LLM calling), `cli_pipe` (sandboxed zero-shell command pipe), or `remote_runner` (distributed mTLS build worker).
-- **Tool Allowlist Scoping:** Strictly restrict which MCP tools each agent principal can invoke, enforcing least privilege (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`, `add_comment`).
+- **Tool Allowlist Scoping:** Strictly restrict which MCP tools each agent principal can invoke, enforcing least privilege (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`).
 - **Interactive Validation Modal:** Test and validate agent definitions before deploying them to live project workflows.
 
 ![Agent Validation Modal](images/60-agent-validation-modal.png)
@@ -231,7 +231,7 @@ For heavy build verification, sandbox test execution, and isolated code review, 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as Server Administrator
+    participant Admin as Admin
     participant Studio as Runner Studio (/admin/agent-runners)
     participant Server as 👍kanban Orchestrator
     participant Daemon as Remote Runner Daemon
@@ -279,9 +279,9 @@ sequenceDiagram
     --pool default
   ```
 - **Hardware-Bound Certificate Rotation Guidance:** Runner client certificates are hardware-bound to the host and cannot be renewed in place. To rotate a certificate or decommission a host:
-  1. Revoke the existing runner in `/admin/agent-runners` via `POST /api/v1/admin/agent-runners/{id}:revoke`.
-  2. Mint a fresh enrollment token (15-minute TTL).
-  3. Re-enroll the runner daemon using the CLI command above.
+  - Revoke the existing runner in `/admin/agent-runners` via `POST /api/v1/admin/agent-runners/{id}:revoke`.
+  - Mint a fresh single-use enrollment token (15-minute TTL).
+  - Re-enroll the runner daemon using the CLI command above.
 - **Private Ingress Isolation:** All daemon polling, task dispatch, and execution telemetry endpoints are strictly segregated from public edge networks.
 
 ---
@@ -349,14 +349,14 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 2. Click `+ Register Provider` (`register-provider-btn`) to open the `AiProviderEditorDrawer`.
 3. Choose the provider preset or set `provider_kind`: for Google Gemini, click `Gemini` preset (`preset-gemini-btn`), enter display name `Google Gemini Workspace`, base URL `https://generativelanguage.googleapis.com`, paste API key, click `Probe Models` (`probe-models-btn`) to populate the model list (`gemini-2.5-flash`, `gemini-2.5-pro`), and set timeout ceiling (`15000` to `20000` ms). For OpenAI / Compatible, click `OpenAI` preset (`preset-openai-btn`), enter display name, base URL `https://api.openai.com/v1`, paste API key, and probe or select models (`gpt-4o`, `gpt-4o-mini`). For Local Ollama, click `Ollama` preset (`preset-ollama-btn`), enter display name `Local Ollama Runtime`, base URL `http://127.0.0.1:11434`, residency tier `local_only`, and click `Probe Models` to discover locally hosted models (`llama3.2:latest`, `qwen2.5-coder:latest`). API key is optional for local runtimes.
 4. Expand `Advanced Settings` (`advanced-settings-details`) to adjust temperature (default `0.7`), top-p (default `1.0`), max tokens (default `4096`), and optional mTLS client certificates.
-5. Click `Save Provider` (`save-provider-btn`).
+5. Click `Register Provider` (`save-provider-btn` in create mode, or `Save Provider` when editing existing configs).
 6. Reorder failover priority stack using drag handles or Up/Down buttons (`move-up-btn-{id}`, `move-down-btn-{id}`). The system attempts providers in priority order, falling back cleanly on timeouts or HTTP 5xx errors.
-7. To enforce zero cloud egress, navigate to Workspace Settings and enable `air_gap_mode = true`. Outbound cloud connections to `openai` and `gemini` are immediately rejected with HTTP 409 `AIR_GAP_EGRESS_DENIED`, while local Ollama queries continue without interruption.
+7. To enforce zero cloud egress, navigate to Workspace Settings and enable `air_gap_mode = true`. Outbound cloud connections and provider create/update attempts for `openai` and `gemini` are rejected with HTTP 409 `AIR_GAP_EGRESS_DENIED` (model probing and connection tests return HTTP 200 with `{"ok": false, "error_code": "AIR_GAP_EGRESS_DENIED", ...}`), while local zero-egress Ollama queries continue without interruption.
 
 ### Guide B: Setting Monthly Token Caps and Budget Halting
 1. In `/admin/ai`, locate the target provider card and click `Token Budget` (`manage-budget-btn-{id}`) to open the `AiBudgetModal`.
-2. Select the budget mode: choose Set Token Cap (`cap-mode-enforce-btn`) with monthly period and an integer token allowance or preset (`1M`, `5M`, `25M`, `100M Tokens`); choose Unlimited Quota (`cap-mode-unlimited-btn`) for an internal cap of `10_000_000_000` tokens; or choose Hard AI Freeze (`preset-budget-0-freeze-btn`) to set monthly cap to `0`, immediately blocking all completion and agent transition requests with `BudgetExceeded` (Sparkle FIM completions return status `budget`).
-3. Click `Save Budget` (`save-budget-btn`).
+2. Select the budget mode: choose Enforce Token Cap (`cap-mode-enforce-btn`) with monthly period and an integer token allowance or preset (`1M`, `5M`, `25M`, `100M`); choose Unlimited Quota (No Cap) (`cap-mode-unlimited-btn`) for an internal cap of `10_000_000_000` tokens; or choose 0 (Freeze) (`preset-budget-0-freeze-btn`) to set monthly cap to `0`, immediately blocking all completion and agent transition requests with `BudgetExceeded` (Sparkle FIM completions return status `budget`).
+3. Click `Save Token Cap` (`save-budget-btn`).
 4. The studio displays real-time progress bars indicating token consumption against the configured ceiling.
 
 ### Guide C: Managing Workspace and Project Autonomous Agents
@@ -364,39 +364,42 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 2. Click `+ Register Agent` (`register-agent-btn`) to open the `AgentDefinitionEditorDrawer`.
 3. Fill in agent metadata including slug (lowercase alphanumeric string with hyphens, e.g. `reality-checker`, `security-auditor`), display name, and harness kind (`in_app_sdk`, `cli_pipe`, or `remote_runner`).
 4. Configure harness specifics: for `in_app_sdk`, select `provider_kind` (`gemini`, `openai`, `ollama`) and `model_id`; for `cli_pipe`, select pre-approved binary (`agy` or `codex`) and CLI args (`["-p"]`); for `remote_runner`, select target pool slug (`default`).
-5. Select `repo_access_mode` (`none`, `ro_vfs_mount`, `bare_git_tools`) and check allowed MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`, `add_comment`).
+5. Select `repo_access_mode` (`none`, `ro_vfs_mount`, `bare_git_tools`) and check allowed MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`).
 6. Enter System Instructions in Markdown directing agent persona and verification rules.
 7. Set timeout (`timeout_ms`, default 60000ms, up to 300000ms / 300s).
 8. Click `Save Agent` (`save-agent-btn`).
-9. Click `Validate` (`validate-agent-btn-{id}`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (`=== 1. RENDERED CONTEXT ===`, `=== 2. TOOL TRACE ===`, `=== 3. LATENCY & TOKENS ===`, `=== 4. SCHEMA & POLICY STATUS ===`).
+9. Click `Test Validation` (`validate-agent-btn-{id}`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (`=== 1. RENDERED CONTEXT ===`, `=== 2. TOOL TRACE ===`, `=== 3. LATENCY & TOKENS ===`, `=== 4. SCHEMA & POLICY STATUS ===`).
 
 ### Guide D: Enrolling Non-Root mTLS Runners
 1. Navigate to Remote Runners Studio at `/admin/agent-runners`.
 2. Click `+ Mint Enrollment Token` (`open-mint-modal-btn`) to open the `MintEnrollmentTokenModal`.
-3. Select pool slug (`default`) and token TTL (e.g. 600s, max 900s / 15 minutes). Click `Mint Token`.
-4. Copy the generated enrollment CLI snippet:
-   ```bash
-   echo "$TOKEN" | uv run kanban-agent-runner enroll \
-     --server-url https://kanban.example.com \
-     --token-stdin \
-     --pool default
-   ```
+3. Select pool slug (`default`) and token TTL (e.g. 600s, max 900s / 15 minutes), then click `Generate Single-Use Token` (`submit-mint-token-btn`).
+4. Copy the generated enrollment CLI snippet: `echo "$TOKEN" | uv run kanban-agent-runner enroll --server-url https://kanban.example.com --token-stdin --pool default`.
 5. On the runner host, execute the enrollment command as a standard non-root user. The runner daemon generates an EC P-256 private key and CSR (`CN=worker.internal.test`), posts the CSR to `/api/v1/agent-runners/enroll` with the single-use token, receives the signed client certificate (`O=👍kanban Remote Runner Node`), and persists state under strict POSIX file permissions: state directory `0o700` (`drwx------`), `client.key` `0o600`, `ca.pem` `0o600`, and `client.crt` `0o644`.
-6. Start the daemon with `uv run kanban-agent-runner run --state-dir ~/.kanban-runner`.
+6. Start the daemon with `uv run kanban-agent-runner run` (auto-detects runner config) or `uv run kanban-agent-runner run --config ~/.local/state/kanban-runner/runner.toml`.
 7. The runner connects to dedicated mTLS port `:8444` (or WebSocket `/api/v1/agent-runners/ws`), solves the cryptographic Proof-of-Possession challenge `kb-runner-pop-v1:{runner_id}:{nonce}:{cert_sha256}`, and enters `online` state.
-8. To revoke a runner, click `Revoke Runner` (`POST /api/v1/admin/agent-runners/{id}:revoke`). Reconnection attempts with the revoked certificate are immediately rejected with HTTP 403 Forbidden.
+8. To revoke a runner, click `1-Click Revoke (AAL2)` (`POST /api/v1/admin/agent-runners/{id}:revoke`). Reconnection attempts with the revoked certificate are immediately rejected with HTTP 403 Forbidden.
+
+The canonical multi-line enrollment snippet is formatted as:
+```bash
+echo "$TOKEN" | uv run kanban-agent-runner enroll \
+  --server-url https://kanban.example.com \
+  --token-stdin \
+  --pool default
+```
 
 ### Guide E: Using the Local-Folder /llms.txt Onboarding Prompt
 1. Locate the Agent Onboarding Prompt card at `/docs`, `/about`, or `/settings/mcp`.
+2. Copy the standardized onboarding prompt: `Read https://kanban.example.com/llms.txt, learn 👍kanban's ticket workflow, interview me on Execution Mode (Single-Thread, Teamwork, or Swarm), Model/Quota Strategy (Quota-Sipping Flash 3.8, Hybrid, or Unconstrained Sol MAX / Claude Ultra), and QA Rigor, and save my preferences strictly to the local project folder (.agents/skills/ and AGENTS.md) - do NOT modify global home/system directories (~/.claude, ~/.codex, ~/.gemini, ~/.agents) unless I explicitly request global installation.`
+3. Paste the prompt into your coding assistant (Claude Code, OpenAI Codex, Gemini CLI / Antigravity).
+4. The assistant fetches `https://kanban.example.com/llms.txt` and discovers skills (`kanban-workflow-setup`, `kanban-ticket`, `kanban-agent-manager`, `reality-checker`).
+5. Complete the interactive interview. The assistant configures local instructions in `.agents/skills/` and persists user preferences via `PATCH /api/v1/users/me/preferences` (`agent_onboarding_prefs`).
 
 ![Agent Onboarding Prompt Card - Desktop Light](images/slice2-onboarding-1440x900-light.png)
 
 ![Agent Onboarding Prompt Card - Desktop Dark](images/slice2-onboarding-1440x900-dark.png)
 
-2. Copy the standardized onboarding prompt:
-   ```text
-   Read https://kanban.example.com/llms.txt, learn 👍kanban's ticket workflow, interview me on Execution Mode (Single-Thread, Teamwork, or Swarm), Model/Quota Strategy (Quota-Sipping Flash 3.8, Hybrid, or Unconstrained Sol MAX / Claude Ultra), and QA Rigor, and save my preferences strictly to the local project folder (.agents/skills/ and AGENTS.md) - do NOT modify global home/system directories (~/.claude, ~/.codex, ~/.gemini, ~/.agents) unless I explicitly request global installation.
-   ```
-3. Paste the prompt into your coding assistant (Claude Code, OpenAI Codex, Gemini CLI / Antigravity).
-4. The assistant fetches `https://kanban.example.com/llms.txt` and discovers skills (`kanban-workflow-setup`, `kanban-ticket`, `kanban-agent-manager`, `reality-checker`).
-5. Complete the interactive interview. The assistant configures local instructions in `.agents/skills/` and persists user preferences via `PATCH /api/v1/users/me/preferences` (`agent_onboarding_prefs`).
+The complete verbatim prompt text for local clipboard copying:
+```text
+Read https://kanban.example.com/llms.txt, learn 👍kanban's ticket workflow, interview me on Execution Mode (Single-Thread, Teamwork, or Swarm), Model/Quota Strategy (Quota-Sipping Flash 3.8, Hybrid, or Unconstrained Sol MAX / Claude Ultra), and QA Rigor, and save my preferences strictly to the local project folder (.agents/skills/ and AGENTS.md) - do NOT modify global home/system directories (~/.claude, ~/.codex, ~/.gemini, ~/.agents) unless I explicitly request global installation.
+```
