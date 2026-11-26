@@ -56,57 +56,63 @@ The policy editor frames permission assignment as an intuitive narrative sentenc
 > **"As a [ system admin | workspace admin | project admin ] I want [ ● role x ] ... to have access to"**
 
 - **Tier Scope Selector:** Pins the target scope of the role being defined (`system admin`, `workspace admin`, or `project admin`). Built-in roles belonging to higher tiers are locked against modification by lower-tier administrators.
-- **Role Selector & Creation Popover:** Allows administrators to select an existing custom role or click **Create Custom Role** to specify role name, slug, badge color, and description.
+- **Role Selector & Creation Popover:** Allows administrators to select an existing custom role or click `*create new*` in the role selector popover to specify role name, slug, badge color, and description.
 - **Tri-State Checkboxes:** Permissions are toggled across three states:
-  - **Unchecked (○):** Inherits default permission behavior from lower tiers or defaults to Deny.
-  - **Checked (●):** Explicitly grants the capability.
-  - **Indeterminate / Deny:** Applies an explicit Deny mask that overrides all inherited permissions.
+  - **Unchecked (○):** Unassigned / not granted for any selected role.
+  - **Checked (●):** Granted across all selected roles.
+  - **Indeterminate (-):** Partial grant across multiple selected roles (e.g., granted in one selected role, not granted in another; clicking sets grant across all selected roles). (Indeterminate state indicates multi-role partial coverage, NOT an explicit Deny mask).
 
 ### Step-by-Step Guide: Building Custom RBAC Roles
 
 1. **Open RBAC Studio:** Navigate to Workspace Settings and select **Roles & Permissions**.
 2. **Select Scope Tier:** In the narrative sentence header, select the target administrative scope (e.g., `workspace admin`).
-3. **Define Custom Role Identity:** Click the role pill, select **Create Custom Role**, and enter a descriptive **Role Name** (e.g., `Security Auditor`), lowercase alphanumeric **Slug** (e.g., `security-auditor`), and badge **Color** preset.
-4. **Configure Workspace Tier:** Toggle capabilities for member management, audit inspection, and integration configuration.
+3. **Define Custom Role Identity:** In the role selection popover, click `*create new*`, and enter a descriptive **Role Name** (e.g., `Security Auditor`), lowercase alphanumeric **Slug** (e.g., `security-auditor`), and badge **Color** preset.
+4. **Configure Workspace Tier:** Toggle capabilities for workspace provisioning, member management, audit log inspection, and integration configuration.
 5. **Configure Issue Tier:** Toggle capabilities for creating issues, transitioning workflow states, moving rank, linking, and managing item ACLs.
-6. **Configure Field Tier:** Toggle read and edit capabilities for standard and custom fields.
-7. **Save Policy:** Click **Save Changes**. The backend executes `POST /api/v1/admin/rbac/roles` or `PUT /api/v1/admin/rbac/roles/{role_id}`, validating caller AAL2 elevation and persisting the policy in `rbac_roles` and `rbac_role_permissions`.
+6. **Configure Field Tier:** Toggle edit capabilities for summary, description, state, priority, assignees, labels, dates, cycle, module, parent, custom fields, and file attachments.
+7. **Immediate Auto-Save:** Permission checkbox mutations auto-save immediately to PostgreSQL via `PUT /api/v1/admin/rbac/roles/permissions:batch` (or single-role `PUT /api/v1/admin/rbac/roles/{role_id}/permissions`), validating caller AAL2 elevation and persisting the policy in `rbac_roles` and `rbac_role_permissions`.
 
 ---
 
 ## 30-Permission Granular Engine
 
-👍kanban implements 30 granular permission keys across three distinct operational tiers:
+👍kanban implements 30 granular permission keys across three distinct operational tiers, mapped to intuitive UI checkboxes in the Policy Builder:
 
 ### 1. Workspace Tier (8 Permissions)
-- `workspace:create` - Provision new tenant workspaces.
-- `workspace:edit_settings` - Modify workspace metadata, retention thresholds, and default roles.
-- `workspace:manage_members` - Invite, deactivate, and remove workspace members.
-- `workspace:manage_groups` - Create and manage principal groups and nested group hierarchies.
-- `workspace:create_role` - Author custom RBAC roles and modify role permission bitmasks.
-- `workspace:create_project` - Create new projects within the workspace.
-- `workspace:manage_trash` - Inspect soft-deleted workspace objects and restore items.
-- `workspace:manage_mcp_keys` - Mint, scope, and revoke MCP API tokens.
+- `workspace:create` (UI: **Create Workspaces**) - Provision new tenant workspaces.
+- `workspace:edit_settings` (UI: **Edit Settings**) - Modify workspace metadata, retention thresholds, and default roles.
+- `workspace:manage_members` (UI: **Manage Members**) - Invite, deactivate, and remove workspace members.
+- `workspace:create_role` (UI: **Manage Roles**, alias `workspace:manage_roles`) - Author custom RBAC roles and modify role permission bitmasks.
+- `workspace:manage_mcp_keys` (UI: **Manage Integrations**, alias `workspace:manage_integrations`) - Mint, scope, and revoke MCP API tokens.
+- `workspace:audit_logs` (UI: **View Audit Logs**) - Inspect immutable workspace audit logs and ledger events.
+- `workspace:export_data` (UI: **Export Data**) - Export workspace and project data archives.
+- `workspace:manage_trash` (UI: **Purge Trash**, alias `workspace:purge_trash`) - Inspect and permanently purge soft-deleted workspace objects.
 
 ### 2. Issue Tier (10 Permissions)
-- `issue:create` - Author new issues, tasks, and bugs.
-- `issue:view` - Read issue details, history, and metadata.
-- `issue:comment` - Post comments and replies on work items.
-- `issue:transition` - Move issues between workflow states.
-- `issue:move_rank` - Reorder issues within Kanban columns and backlogs.
-- `issue:link` - Create typed object links between issues, stickies, and docs.
-- `issue:copy` - Duplicate existing issues with selective metadata cloning.
-- `issue:archive` - Archive completed or stale issues outside active board views.
-- `issue:delete` - Soft-delete issues to the project trash bin.
-- `issue:manage_acl` - Share items with specific principals or set explicit Deny entries.
+- `issue:create` (UI: **Create Issues**) - Author new issues, tasks, and bugs.
+- `issue:view` (UI: **View Issues**) - Read issue details, history, and metadata.
+- `issue:comment` (UI: **Comment on Issues**) - Post comments and replies on work items.
+- `issue:transition` (UI: **Transition States**) - Move issues between workflow states.
+- `issue:move_rank` (UI: **Re-order / Move Rank**) - Reorder issues within Kanban columns and backlogs.
+- `issue:copy` (UI: **Copy Issues**) - Duplicate existing issues with selective metadata cloning.
+- `issue:link` (UI: **Link Objects**) - Create typed object links between issues, stickies, and docs.
+- `issue:archive` (UI: **Archive Issues**) - Archive completed or stale issues outside active board views.
+- `issue:delete` (UI: **Delete Issues**) - Soft-delete issues to the project trash bin.
+- `issue:manage_acl` (UI: **Subscribe to Issues**, alias `issue:subscribe`) - Share items with specific principals or set explicit item ACLs.
 
 ### 3. Field Tier (12 Permissions)
-- `field:title:view` / `field:title:edit` - Inspect and modify issue titles.
-- `field:description:view` / `field:description:edit` - Inspect and author canonical markdown descriptions.
-- `field:assignee:view` / `field:assignee:edit` - Inspect and change issue assignment.
-- `field:priority:view` / `field:priority:edit` - Inspect and update issue priority tiers.
-- `field:estimate:view` / `field:estimate:edit` - Inspect and update story point estimates.
-- `field:custom:view` / `field:custom:edit` - Inspect and modify custom scripted and formula field values.
+- `field:modify_summary` - Modify issue title and summary.
+- `field:modify_description` - Modify issue description markdown content.
+- `field:modify_state` - Update issue status and workflow state.
+- `field:modify_priority` - Update issue priority (URGENT, HIGH, MEDIUM, LOW).
+- `field:modify_assignees` - Assign or reassign users to the issue.
+- `field:modify_labels` - Attach or remove issue labels and tags.
+- `field:modify_dates` - Set or adjust issue start dates and due dates.
+- `field:modify_cycle` - Associate or remove issue from sprint cycles.
+- `field:modify_modules` (UI: `field:modify_module`) - Associate or remove issue from project modules.
+- `field:modify_parent` - Establish or change parent-child epic relationships.
+- `field:modify_custom_fields` - Inspect and modify custom scripted and formula field values.
+- `field:attach_files` - Upload, manage, and remove file attachments.
 
 ---
 
