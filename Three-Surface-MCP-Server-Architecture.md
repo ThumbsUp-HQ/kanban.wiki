@@ -4,7 +4,7 @@
 
 The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonomous engineering agents to interact with development platforms. However, conventional tracker integrations (such as legacy Jira REST bridges and generic CRUD wrappers) expose raw REST endpoints 1:1 as MCP tools. This naive approach results in 70 to 120 bloated tools consuming 15,000 to 25,000 context tokens before the agent begins reasoning, causing catastrophic context exhaustion and multi-turn thrashing.
 
-👍kanban rejects the CRUD-wrapper pattern. Instead, it implements an **Intent-Driven Architecture** organized into **three isolated streamable surfaces** (`2025-06-18` protocol specification), exposing exactly 24 cohesive tools (9 `/mcp/agent`, 3 `/mcp/docs`, 12 `/mcp/admin`) designed specifically for autonomous agent cognition.
+👍kanban rejects the CRUD-wrapper pattern. Instead, it implements an **Intent-Driven Architecture** organized into **three isolated streamable surfaces** (`2025-06-18` protocol specification), exposing exactly 25 cohesive tools (10 `/mcp/agent`, 3 `/mcp/docs`, 12 `/mcp/admin`) designed specifically for autonomous agent cognition.
 
 ---
 
@@ -14,7 +14,7 @@ The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonom
 ```mermaid
 flowchart TD
     subgraph Hub["👍kanban Multi-Surface MCP Server"]
-        Agent["/mcp/agent - 9 Execution & QA Tools - Token budget: <= 1,850 tokens - Zero Admin / Delete permissions"]
+        Agent["/mcp/agent - 10 Execution & QA Tools - Token budget: <= 1,850 tokens - Zero Admin / Delete permissions"]
         Docs["/mcp/docs - 3 Knowledge & Spec Tools - Token budget: <= 1,350 tokens - Search, Create, Update Docs"]
         Admin["/mcp/admin - 12 Lifecycle & Ops Tools - Token budget: <= 2,800 tokens - Mandatory AAL2 Protection - 2-Stage Destructive Confirmation"]
     end
@@ -34,7 +34,7 @@ flowchart TD
 
 ![MCP Config Snippet and Client Setup Modal](images/slice3-mcp-config-snippet-modal.png)
 
-### 1. `/mcp/agent` (9 Execution and QA Tools)
+### 1. `/mcp/agent` (10 Execution and QA Tools)
 Dedicated to autonomous software development, testing, and QA agents (such as Claude Code, Antigravity, and Cursor).
 - **Security Constraint:** Strictly limited by the caller's role. Contains zero administrative, destructive, or project-deletion capabilities.
 - **Token Efficiency:** The entire tool manifest consumes only 1,759 tokens, comfortably fitting within the strict 1,850-token specification ceiling.
