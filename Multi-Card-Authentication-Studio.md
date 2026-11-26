@@ -91,7 +91,7 @@ All sensitive authentication secrets stored in the database are encrypted at res
 To prevent catastrophic platform lockouts where administrators lose all access:
 - The system continuously evaluates active administrative authentication pathways before permitting any card modification or deletion.
 - If an administrator attempts to disable or delete the sole remaining active admin card (e.g., disabling Local Admin before configuring working SSO), the mutation is rejected with RFC 7807 problem code `409 Conflict` (`LOCKOUT_PREVENTED`).
-- Disabling or deleting the local admin card strictly requires that an external provider card has an active administrator account mapping AND has completed a successful handshake probe within the last 15 minutes (`handshake_probe_15m` layer, `HANDSHAKE_PROBE_MAX_AGE_SECONDS = 900`).
+- Disabling or deleting the local admin card strictly requires that an external provider card has an active administrator account mapping AND has completed a verified interactive `SERVER_ADMIN` login within the last 15 minutes (`handshake_probe_15m` layer, `HANDSHAKE_PROBE_MAX_AGE_SECONDS = 900`, recorded via `record_external_admin_handshake`). Administrative test handshakes (`POST /api/v1/admin/auth-cards/test-handshake` and `POST /api/v1/admin/auth-cards/{card_ref}/test-handshake`) validate endpoint connectivity and health only; they NEVER satisfy `handshake_probe_15m`.
 
 ```mermaid
 sequenceDiagram
@@ -106,12 +106,12 @@ sequenceDiagram
     API->>DB: Query active admin cards excluding target card
     alt Remaining Active Admin Cards == 0
         DB-->>API: 0 Active Admin Paths Remain
-        API-->>UI: 409 Conflict (LOCKOUT_PREVENTED)
+        API-->>UI: 409 Conflict (LOCKOUT_PREVENTED: sole admin card)
         UI-->>Admin: Show Error Modal: Cannot disable sole remaining admin card
-    else External Card Active but Probe > 15m Old
-        API-->>UI: 409 Conflict (handshake_probe_15m required)
-        UI-->>Admin: Error: Test Handshake probe required within last 15 minutes
-    else Remaining Active Admin Card Verified within 15m
+    else External Card Active but No Interactive Login within 15m
+        API-->>UI: 409 Conflict (LOCKOUT_PREVENTED: handshake_probe_15m)
+        UI-->>Admin: Error: External SERVER_ADMIN login required within 15 minutes (test handshakes do not qualify)
+    else External Admin Card Verified via Interactive Login within 15m
         API->>DB: UPDATE auth_provider_cards SET is_enabled = false
         DB-->>API: 200 OK
         API-->>UI: Card disabled successfully
@@ -152,7 +152,7 @@ Multi-factor authentication provides an essential layer of security for all user
   - Verification endpoint: `POST /api/v1/auth/mfa/verify` validates subsequent codes during login and WebSudo step-up.
 - **Hardware Security Keys and WebAuthn Passkeys:** Direct FIDO2 browser authentication.
   - Registration: Uses standard browser navigator.credentials.create with Relying Party display name `rp.name = "👍kanban"` and ASCII FQDN `rp.id`.
-- **Break-Glass Backup Recovery Codes:** High-entropy single-use recovery codes generated during MFA enrollment.
+- **Break-Glass Backup Recovery Codes:** Ten high-entropy single-use recovery codes (`RECOVERY_CODE_COUNT = 10`) generated during MFA enrollment.
   - Stored in PostgreSQL using secure one-way salted hashes.
   - Regenerated via `POST /api/v1/auth/mfa/recovery/regenerate`.
   - Once a code is used, it is permanently consumed and cannot be reused.
@@ -167,11 +167,11 @@ The LDAP provider card connects 👍kanban directly to Microsoft Active Director
 
 ### Step-by-Step Guide: Connecting Active Directory
 
-1. **Navigate to Auth Studio:** Open `/admin/auth` and click **Add Authentication Card**, then select **LDAP / Active Directory**.
-2. **Configure Server Connection:** Enter the Domain Controller FQDN in **LDAP Host** (e.g., `dc1.corp.example.com`), select port `636` for LDAPS or `389` for StartTLS, choose **Security Mode**, and optionally supply a custom PEM **CA Certificate** for private enterprise PKI. Plaintext LDAP is strictly rejected.
-3. **Configure Service Account Bind:** Enter the read-only service account distinguished name in **Bind DN** (e.g., `CN=KanbanService,OU=ServiceAccounts,DC=corp,DC=example,DC=com`) and provide the **Bind Password** (stored encrypted at rest using AES-256-GCM envelope encryption).
-4. **Define User Search Scope:** Specify **User Base DN** (e.g., `OU=Users,DC=corp,DC=example,DC=com`), enter **User Search Filter** syntax matching `sAMAccountName` or `userPrincipalName` (e.g., `(&(objectCategory=person)(sAMAccountName={username}))`), and configure **Email Attribute** (`mail`) and **Display Name Attribute** (`displayName`).
-5. **Configure Active Directory Nested Group Sync:** Specify **Group Base DN** (e.g., `OU=SecurityGroups,DC=corp,DC=example,DC=com`), enter **Group Search Filter** utilizing the recursive AD `memberOf` rule `(&(objectCategory=group)(member:1.2.840.113556.1.4.1941:={user_dn}))`, and configure group mappings to 👍kanban workspace and project roles (`WORKSPACE_ADMIN`, `PROJECT_ADMIN`, `WORKSPACE_MEMBER`).
+1. **Navigate to Auth Studio:** Open `/admin/auth` and click **Add Authentication Card**, then select **LDAP / Active Directory** (or click the **Active Directory** preset).
+2. **Configure Server Connection:** Enter the directory connection URL in **Server URL** (e.g., `ldaps://ad.corp.local:636` for direct LDAPS, or `ldap://ad.corp.local:389` with **StartTLS** toggle enabled). Plaintext LDAP without encryption is strictly rejected. Optionally upload a custom PEM **CA Certificate** (`ca_cert_pem`) for private enterprise PKI. Note that SPKI certificate pins (`spki_sha256_pins`) are configured via the administrative REST API.
+3. **Configure Service Account Bind:** Enter the read-only service account distinguished name in **Bind DN** (`service_bind_dn`, e.g., `CN=KanbanService,OU=ServiceAccounts,DC=corp,DC=example,DC=com`) and provide the **Bind Password** (stored encrypted at rest using AES-256-GCM envelope encryption).
+4. **Define User Search Scope:** Specify **Base DN** (`base_dn`, e.g., `OU=Users,DC=corp,DC=example,DC=com`), enter **User Search Filter** (`user_search_filter`) syntax matching `sAMAccountName` or `userPrincipalName` (e.g., `(&(objectCategory=person)(sAMAccountName={username}))`), and configure **Subject Attribute** (`objectGUID`), **Email Attribute** (`mail`), and **Display Name Attribute** (`displayName`).
+5. **Configure Active Directory Nested Group Sync:** Set **Access Mode** (`open` or `restricted`), map **Member Of Attribute** (`memberOf`), and configure **Group DN Map** (`group_dn_map`) utilizing recursive AD token groups to bind AD security groups to 👍kanban roles (`SERVER_ADMIN`, `WORKSPACE_ADMIN`, `PROJECT_ADMIN`, `WORKSPACE_MEMBER`). In restricted access mode, populate **User Groups** and **Admin Groups** DN allowlists.
 6. **Execute Draft Handshake Probe:** Click **Test Handshake** before saving. The backend executes `POST /api/v1/admin/auth-cards/test-handshake` to verify TLS certificate negotiation and directory bind. Once green, click **Create Card**.
 
 ---
@@ -188,7 +188,7 @@ The LDAP provider card connects 👍kanban directly to Microsoft Active Director
 2. **Open Auth Studio:** Navigate to `/admin/auth`, click **Add Authentication Card**, and select **OpenID Connect (OIDC)** or **Google Workspace**.
 3. **Configure Core Parameters:** Enter a lowercase ASCII identifier in **Card Slug** (e.g., `google` or `keycloak-corp`), user-facing label in **Display Name** (e.g., `Google Workspace SSO`), and discovery endpoint in **Issuer URL** (e.g., `https://accounts.google.com`).
 4. **Enter Credentials or Import JSON:** Input **Client ID** and **Client Secret** (AES-256-GCM encrypted), or click **Import Google OAuth JSON** in the drawer to upload downloaded client secret JSON directly.
-5. **Enforce Verified Claims and Domain Allowlist:** Specify requested scopes (`openid email profile`). The backend strictly enforces `email_verified: true` (rejecting unverified claims with HTTP 403 `EMAIL_NOT_VERIFIED`). Configure corporate domains in **Allowed Email Domains** (e.g., `corp.example.com`).
+5. **Enforce Verified Claims and Domain Allowlist:** Specify requested scopes in **Scopes** (comma-separated in the drawer UI, e.g., `openid, email, profile`, transmitted as `list[str]` in the API). The backend strictly enforces `email_verified: true` (rejecting unverified claims with HTTP 403 `EMAIL_NOT_VERIFIED`). Configure corporate domains in **Allowed Email Domains** (e.g., `corp.example.com`).
 6. **Test Handshake and Enable:** Click **Test Handshake** to verify discovery document retrieval and endpoint reachability. Save the card and toggle **Enabled**.
 
 ---
@@ -204,7 +204,7 @@ WebAuthn Passkeys offer cryptographic, phishing-resistant authentication backed 
 1. **Open Personal Settings:** Navigate to `/settings/profile` and select the **Security** tab.
 2. **Enroll Hardware Passkey:** Click **Register Passkey / Security Key** and complete platform biometrics or FIDO2 YubiKey touch. Relying Party parameters (`rp.name = "👍kanban"`, strict ASCII FQDN `rp.id`) protect against phishing. Assign a recognizable label (e.g., `MacBook Pro Touch ID` or `Backup YubiKey 5C`).
 3. **Enroll Authenticator App (TOTP):** Click **Enroll Authenticator App**, scan the rendered QR code with your authenticator application or copy the base32 secret key, and enter the current 6-digit verification code to confirm setup.
-4. **Store Break-Glass Recovery Codes:** Upon confirming MFA, the platform displays 8 single-use backup recovery codes. Store these codes in an encrypted password manager or secure physical safe. If your hardware key or phone is lost, recovery codes allow emergency account access.
+4. **Store Break-Glass Recovery Codes:** Upon confirming MFA, the platform displays 10 single-use backup recovery codes. Store these codes in an encrypted password manager or secure physical safe. If your hardware key or phone is lost, recovery codes allow emergency account access.
 5. **Emergency Account Recovery:** In the event that your primary and second factors are lost, enter a single-use recovery code at the MFA prompt to restore account access and immediately regenerate your recovery set.
 
 ---
