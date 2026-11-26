@@ -26,8 +26,8 @@ kanban/
 |   |-- migrations/          # Alembic schema migrations (kanban_migrator)
 |   |-- models/              # SQLAlchemy 2.0 models with FORCE ROW LEVEL SECURITY
 |   `-- auditor/             # Universal object link integrity auditor and purger
-|-- mcp/                     # Three-surface Model Context Protocol server (24 tools total)
-|   |-- surfaces/agent/      # /mcp/agent (9 execution & QA tools)
+|-- mcp/                     # Three-surface Model Context Protocol server (25 tools total)
+|   |-- surfaces/agent/      # /mcp/agent (10 execution & QA tools)
 |   |-- surfaces/docs/       # /mcp/docs (3 knowledge & doc tools: search, create, update)
 |   |-- surfaces/admin/      # /mcp/admin (12 governance & lifecycle tools)
 |   `-- yaml_out.py          # InlineSafeDumper YAML serializer for token efficiency
