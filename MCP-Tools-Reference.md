@@ -222,13 +222,13 @@ sequenceDiagram
     participant DB as PostgreSQL Engine
 
     Note over Admin,MCP: Phase 1: Dry-Run Inspection
-    Admin->>MCP: Call audit_and_purge_object_links(action="audit")
+    Admin->>MCP: Call audit_and_purge_object_links(action="run_audit")
     MCP->>DB: Audit dangling links & compute blast radius
     DB-->>MCP: 14 broken links identified
     MCP-->>Admin: Return dry-run summary + ephemeral confirmation_token (valid 300s)
 
     Note over Admin,MCP: Phase 2: Explicit Two-Stage Execution
-    Admin->>MCP: Call audit_and_purge_object_links(action="purge", confirmation_token="tok_...")
+    Admin->>MCP: Call audit_and_purge_object_links(action="purge_audited", confirmation_token="tok_...")
     MCP->>MCP: Verify AAL2 session & token validity
     MCP->>DB: BEGIN TX & DELETE dangling links & record audit event
     DB-->>MCP: 14 rows removed
@@ -350,11 +350,11 @@ sequenceDiagram
 ### 11. `audit_and_purge_object_links`
 - **Description:** Execute the Invalid Object Link Auditor to detect and remediate orphaned or corrupt graph relationships.
 - **Required Parameters:**
-  - `action` (string): `scan_dry_run`, `purge_invalid`.
+  - `action` (string): `run_audit`, `list_flagged`, `purge_audited`, `help`.
 - **Optional Parameters:**
   - `reason_filter` (string): Filter by violation class (`orphaned_target`, `cross_tenant_leak`, etc.).
   - `reason` (string): Mandatory audit ledger explanation for purge actions.
-- **CLI Example:** `kanban-cli-admin audit_and_purge_object_links --action="scan_dry_run"`
+- **CLI Example:** `kanban-cli-admin audit_and_purge_object_links --action="run_audit"`
 
 ### 12. `destructive_lifecycle` (Two-Stage Confirmation Safety)
 - **Description:** Administrative destruction tool for projects, workspaces, or entire datasets. Enforces a non-bypassable two-stage confirmation protocol.
