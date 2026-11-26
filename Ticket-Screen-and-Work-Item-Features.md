@@ -148,6 +148,10 @@ Two-stage deletion safety calculates the ripple impact across child issues, depe
 ### Auto-Archive Policy
 Work items completed past the retention threshold are automatically moved to archive storage.
 
+<a id="labels"></a>
+### Labels & Tagging
+Multi-colored semantic labels support both workspace-level and project-level scopes, with optional mutual exclusion groups enforcing single-selection among conflicting categories.
+
 ---
 
 ## PostgreSQL Issue Copy and Deep Subtree Duplication Procedure

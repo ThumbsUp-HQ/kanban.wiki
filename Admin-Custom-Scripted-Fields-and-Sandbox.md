@@ -21,13 +21,15 @@ To protect the platform from unauthorized logic injection:
 
 Administrators manage custom fields through the visual studio at `/projects/KAN/settings/custom-fields`.
 
-![Custom Fields Studio and Escalation Banner](images/14-custom-fields-studio.png)
+![Custom Fields Studio and Escalation Banner](images/slice5-custom-fields-studio-desktop-1440x900-light.png)
 
 ### Studio Capabilities
 - **Field Types:** String, Integer, Float, Boolean, Date, Multi-Select, and Dynamic Computed Script.
 - **Execution Engine Selection:** Choose between lightweight WebAssembly (Wasmtime) or isolated containerized scripts (nsjail).
 - **Execution Badging (`🧪`):** Computed fields render a subtle test tube (`🧪`) glyph on the ticket properties rail, showing real-time computation status and latency.
 - **Pre-Commit Test Execution:** Test custom script logic against sample payloads in real time before committing field definitions to the database.
+
+![Custom Fields Editor Tier A](images/slice5-custom-fields-editor-tier-a-desktop-1440x900-light.png)
 
 ---
 
@@ -66,8 +68,8 @@ When a work item is created or updated, active custom field scripts are executed
 flowchart TD
     Update["Work Item Updated: State / Properties Changed"] --> Dispatcher["Sandbox Dispatcher (kanban/sandbox/)"]
     
-    Dispatcher -->|Lightweight Math / String Formats| TierA["Tier A: Wasmtime Engine<br/>- In-process WebAssembly<br/>- Sub-millisecond execution (<1ms)<br/>- Zero OS syscall capability<br/>- Memory capped at 16 MB"]
-    Dispatcher -->|Complex Logic / Scripts| TierB["Tier B: nsjail Container Jail<br/>- Linux namespaces (CLONE_NEWNET)<br/>- Read-only root filesystem<br/>- CPU timeout: 5 sec, Memory: 512 MB"]
+    Dispatcher -->|Lightweight Math / String Formats| TierA["Tier A: Wasmtime Engine - In-process WebAssembly - Sub-millisecond execution (<1ms) - Zero OS syscall capability - Memory capped at 16 MB"]
+    Dispatcher -->|Complex Logic / Scripts| TierB["Tier B: nsjail Container Jail - Linux namespaces (CLONE_NEWNET) - Read-only root filesystem - CPU timeout: 5 sec, Memory: 512 MB"]
     
     TierA --> Verify["Verify Computed Value vs Pydantic Schema"]
     TierB --> Verify
@@ -120,7 +122,8 @@ sequenceDiagram
    - The escalation must be signed with cryptographic approval by an administrator possessing authority over that target tier.
    - Scripts can never escalate to Server Admin privileges without explicit multi-factor confirmation.
 
-![Custom Fields Dual Control Escalation Studio](images/52-custom-fields-dual-control.png)
+![Custom Fields Dual Control Escalation Studio](images/slice5-custom-fields-escalation-dual-control-desktop-1440x900-light.png)
+![Custom Fields Dual Control Escalation Flow](images/52-custom-fields-dual-control.png)
 
 ### Dual-Control Principle:
 To satisfy enterprise SOC 2 and ISO 27001 separation of duties, escalating a custom scripted field to workspace-wide or server-wide scope requires dual-control authorization:

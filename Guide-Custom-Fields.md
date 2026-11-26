@@ -10,6 +10,8 @@ This comprehensive guide covers how Custom Fields work, where their values surfa
 
 Custom Fields allow project administrators and server administrators to attach computed or scalar attributes to issues. Whenever an issue is viewed, edited, or evaluated in a workflow, Custom Fields are resolved and formatted according to their output specifications.
 
+![Custom Fields Studio - Desktop Light](images/slice5-custom-fields-studio-desktop-1440x900-light.png)
+
 Custom field values automatically surface across the following surfaces in the web interface:
 
 - **Issue Properties Rail:** Located in the right sidebar of the issue detail screen. Displays the custom field label, current value (formatted as text, number, badge, severity pill, link, markdown snippet, or table), and cache status with an instant recalculate trigger.
@@ -22,6 +24,8 @@ Custom field values automatically surface across the following surfaces in the w
 ## 2. Choosing Between Execution Tiers
 
 👍kanban provides four distinct execution tiers for custom fields, balanced across performance, security isolation, and deployment modes:
+
+![Custom Fields Editor Tier A](images/slice5-custom-fields-editor-tier-a-desktop-1440x900-light.png)
 
 | Tier | Engine / Flavor | Latency Budget | Standalone Mode | Multi-Container Compose | Best Used For |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -151,6 +155,8 @@ Roll up total project issues and blockers using WebAssembly or Multi-Container n
 
 Every custom field produces output formatted according to one of seven canonical schemas:
 
+![Custom Fields Structured Format](images/slice5-custom-fields-structured-format-desktop-1440x900-light.png)
+
 ### 1. `text`
 Single-line formatted string with optional prefix and monospace font.
 ```json
@@ -270,7 +276,33 @@ Custom fields can be scoped at three tiers:
 - **`WORKSPACE` Scope:** Can read issues across all projects in the workspace.
 - **`SERVER` Scope:** Global fields available across all workspaces.
 
+![Custom Fields Dual Control Escalation](images/slice5-custom-fields-escalation-dual-control-desktop-1440x900-light.png)
+
 **Dual-Control Governance:** Escalating a custom field definition from `PROJECT` to `WORKSPACE` or `SERVER` scope (or running with elevated Service Account credentials rather than `INVOKING_USER`) requires cryptographic approval by an administrator of that target tier with active Authenticator Assurance Level 2 (AAL2 / WebAuthn / TOTP) session elevation.
+
+### Step-by-Step Guide: Authoring & Requesting Dual-Control Custom Scripted Fields
+
+1. **Navigate to Custom Fields Studio:** Open `/projects/<PROJECT_KEY>/settings/custom-fields` and click **`New Custom Field`**.
+2. **Configure Baseline Attributes:**
+   - Set **Display Name** (e.g. `Cross-Project Security Compliance Score`).
+   - Define **Field Slug** (`cross-proj-sec-score`).
+   - Select **Flavor / Tier** (e.g. `formula` or `wasm`).
+   - Set **Output Format** to `severity_pill` or `number`.
+3. **Select Elevated Scope / Service Account:**
+   - In the **Target Scope Tier** dropdown, select `WORKSPACE` or `SERVER`.
+   - Optionally toggle **Credential Mode** to `SERVICE_ACCOUNT` if the script must run under service authority.
+   - The UI immediately renders an amber unmissable **Dual-Control Escalation Banner** warning of the expanded tenant blast radius.
+4. **Draft and Test Execute:**
+   - Author your formula expression or compiled module.
+   - Click **`Test Execute`** to verify execution in memory against sample payloads.
+5. **Submit Escalation Request:**
+   - Click **`Save & Request Escalation`**.
+   - An escalation proposal is created and dispatched to the approval queue with pending status.
+6. **Independent Admin Review & Cryptographic Approval:**
+   - A distinct Workspace or Server Administrator opens `/projects/<PROJECT_KEY>/settings/custom-fields` (or the Escalation Approvals panel).
+   - The reviewer inspects script source, requested scope, credential mode, and blast radius.
+   - The reviewer clicks **`Approve Escalation`** and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (biometric Passkey, hardware FIDO2 key, or 6-digit TOTP code).
+   - Upon AAL2 verification, the approval is cryptographically sealed, logged in the activity ledger, and the escalated custom field activates immediately.
 
 ---
 

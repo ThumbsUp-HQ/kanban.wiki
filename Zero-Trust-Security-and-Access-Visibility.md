@@ -13,6 +13,7 @@ Key security pillars:
 
 ---
 
+<a id="authentication"></a>
 ## Universal Access Control Model
 
 👍kanban unifies human users, user groups, and autonomous agent service-principals under a single Universal Object Graph access model.
@@ -29,7 +30,7 @@ flowchart TD
     
     subgraph AgentOBO["Agent On-Behalf-Of Clamping"]
         Combined --> Intersect{"Intersection (∩)"}
-        KeyScope["API Key Scope Constraints<br/>(Allowed surfaces, projects, tools)"] --> Intersect
+        KeyScope["API Key Scope Constraints - Allowed surfaces, projects, tools"] --> Intersect
         AgentGrant["Explicit Agent Grant"] --> Intersect
         Intersect --> Effective["Final Effective Agent Permission"]
     end
