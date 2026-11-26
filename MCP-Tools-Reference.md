@@ -2,30 +2,30 @@
 
 ## Overview
 
-The 👍kanban platform exposes 24 intent-driven Model Context Protocol (MCP) tools across three streamable HTTP surfaces (`2025-06-18` specification). Unlike conventional project management APIs that force agents to coordinate dozens of low-level CRUD endpoints, 👍kanban tools encapsulate multi-step engineering workflows into atomic, type-safe operations.
+The 👍kanban platform exposes 25 intent-driven Model Context Protocol (MCP) tools across three streamable HTTP surfaces (`2025-06-18` specification). Unlike conventional project management APIs that force agents to coordinate dozens of low-level CRUD endpoints, 👍kanban tools encapsulate multi-step engineering workflows into atomic, type-safe operations.
 
 Responses are serialized using `InlineSafeDumper` compact YAML, stripping null values and empty collections to maximize LLM context efficiency and token economy.
 
 ```mermaid
 flowchart TD
     subgraph Surfaces["Three Dedicated MCP Surfaces"]
-        AgentSurf["/mcp/agent (9 Tools)<br/>Token budget: <= 1,850 tokens<br/>Target: Coding & QA Autonomous Agents"]
-        DocsSurf["/mcp/docs (3 Tools)<br/>Token budget: <= 1,300 tokens<br/>Target: Documentation & Knowledge Bots"]
-        AdminSurf["/mcp/admin (12 Tools)<br/>Token budget: <= 2,800 tokens<br/>Target: DevOps & Migration Administrators (AAL2)"]
+        AgentSurf["/mcp/agent (10 Tools) - Token budget: <= 1,850 tokens - Target: Coding & QA Autonomous Agents"]
+        DocsSurf["/mcp/docs (3 Tools) - Token budget: <= 1,300 tokens - Target: Documentation & Knowledge Bots"]
+        AdminSurf["/mcp/admin (12 Tools) - Token budget: <= 2,800 tokens - Target: DevOps & Migration Administrators (AAL2)"]
     end
 
     subgraph LOD["InlineSafeDumper YAML Engine"]
-        Summary["lod='summary'<br/>Keys, titles, states only"]
-        Standard["lod='standard'<br/>Balanced properties & assignees"]
-        Full["lod='full'<br/>Exhaustive body, history & links"]
+        Summary["lod='summary' - Keys, titles, states only"]
+        Standard["lod='standard' - Balanced properties & assignees"]
+        Full["lod='full' - Exhaustive body, history & links"]
     end
 
     Surfaces --> LOD
 ```
 
-![MCP Access Studio and Scoped Token Governance](images/13-mcp-access-studio.png)
+![MCP Access Studio and Scoped Token Minting](images/slice3-mcp-access-studio-mint-modal.png)
 
-![MCP Level of Detail Tiers Studio](images/21-mcp-lod-tiers-studio.png)
+![MCP Config Snippet and Client Onboarding](images/slice3-mcp-config-snippet-modal.png)
 
 ---
 
@@ -147,6 +147,15 @@ Dedicated to autonomous coding agents, test runners, and QA bots. Bounded strict
   - `action` (string): `create` (default) or `remove`.
 - **CLI Example:** `kanban-cli-agent link_objects --source=KAN-19 --target=KAN-25 --link-type="relates_to"`
 
+### 10. `update_workpad`
+- **Description:** Update intermediate agent workpad notes, scratchpads, and execution progress on an active ticket.
+- **Required Parameters:**
+  - `identifier` (string): Ticket key or UUID.
+  - `body_markdown` (string): Markdown content for the workpad.
+- **Optional Parameters:**
+  - `revision` (integer): Concurrency lock revision number.
+- **CLI Example:** `kanban-cli-agent update_workpad --identifier=KAN-19 --body-markdown="### In-Flight Findings\n- Root cause isolated"`
+
 ---
 
 ## Surface 2: `/mcp/docs` (Consolidated 3-Tool Suite)
@@ -213,13 +222,13 @@ sequenceDiagram
     participant DB as PostgreSQL Engine
 
     Note over Admin,MCP: Phase 1: Dry-Run Inspection
-    Admin->>MCP: Call purge_invalid_links(confirm=false)
+    Admin->>MCP: Call audit_and_purge_object_links(action="run_audit")
     MCP->>DB: Audit dangling links & compute blast radius
     DB-->>MCP: 14 broken links identified
     MCP-->>Admin: Return dry-run summary + ephemeral confirmation_token (valid 300s)
 
     Note over Admin,MCP: Phase 2: Explicit Two-Stage Execution
-    Admin->>MCP: Call purge_invalid_links(confirm=true, confirmation_token="tok_...")
+    Admin->>MCP: Call audit_and_purge_object_links(action="purge_audited", confirmation_token="tok_...")
     MCP->>MCP: Verify AAL2 session & token validity
     MCP->>DB: BEGIN TX & DELETE dangling links & record audit event
     DB-->>MCP: 14 rows removed
@@ -341,11 +350,11 @@ sequenceDiagram
 ### 11. `audit_and_purge_object_links`
 - **Description:** Execute the Invalid Object Link Auditor to detect and remediate orphaned or corrupt graph relationships.
 - **Required Parameters:**
-  - `action` (string): `scan_dry_run`, `purge_invalid`.
+  - `action` (string): `run_audit`, `list_flagged`, `purge_audited`, `help`.
 - **Optional Parameters:**
   - `reason_filter` (string): Filter by violation class (`orphaned_target`, `cross_tenant_leak`, etc.).
   - `reason` (string): Mandatory audit ledger explanation for purge actions.
-- **CLI Example:** `kanban-cli-admin audit_and_purge_object_links --action="scan_dry_run"`
+- **CLI Example:** `kanban-cli-admin audit_and_purge_object_links --action="run_audit"`
 
 ### 12. `destructive_lifecycle` (Two-Stage Confirmation Safety)
 - **Description:** Administrative destruction tool for projects, workspaces, or entire datasets. Enforces a non-bypassable two-stage confirmation protocol.
