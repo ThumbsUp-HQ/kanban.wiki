@@ -8,8 +8,8 @@ The Model Context Protocol (MCP) allows Large Language Models (LLMs) and autonom
 
 ---
 
-<a id="scope-tiers"></a>
-## The Three Isolated MCP Surfaces
+## Scope Tiers
+### The Three Isolated MCP Surfaces
 
 ```mermaid
 flowchart TD
@@ -107,9 +107,8 @@ Users and administrators configure MCP integrations through the visual Access St
 
 ---
 
-<a id="oauth-21--pkce"></a>
-<a id="oauth-21-pkce"></a>
-## Admin OAuth 2.1 Governance Studio (`/admin/oauth`)
+## OAuth 2.1 & PKCE
+### Admin OAuth 2.1 Governance Studio (`/admin/oauth`)
 
 In addition to static API keys, 👍kanban provides an enterprise OAuth 2.1 authorization server with mandatory PKCE (Proof Key for Code Exchange with `S256` challenge), accessible at `/admin/oauth`.
 
@@ -137,10 +136,10 @@ flowchart TD
 ![Admin OAuth Client Governance Studio](images/42-admin-oauth-governance.png)
 
 ### Key OAuth Governance Capabilities
-1. **Registered OAuth 2.1 Clients:** View, register, and manage client applications with designated redirect URIs, client types (`public` or `confidential`), and authentication methods (`none`, `client_secret_post`, `client_secret_basic`).
+1. **Registered OAuth 2.1 Clients:** View, register, and manage client applications with designated redirect URIs, client types (`public` or `confidential`), and authentication methods (`none`, `client_secret_post`, `client_secret_basic`, `private_key_jwt`).
 2. **Mandatory PKCE (`S256`):** Disallows plain code challenges, protecting public clients against authorization code interception attacks.
 3. **State Parameter Ceiling (`MAX_STATE_LEN = 4096`):** Supports large serialized state objects (up to 4,096 characters) required by cloud AI assistants like Google Gemini.
-4. **Granular Scopes:** Scopes are scoped strictly (`agent`, `docs`, `admin`, `admin:read`, `admin:write`, `admin:destructive`, `read:issues`, `write:issues`).
+4. **Granular Scopes:** Scopes are scoped strictly (`agent:read`, `agent:write`, `docs:read`, `docs:write`, `admin:read`, `admin:write`, `admin:destructive`).
 5. **Immediate Client Revocation & Bulk Purge:** Administrators can revoke compromised OAuth clients or execute single-transaction bulk purges (`POST /api/v1/admin/oauth-clients/bulk-delete`) to remove hundreds of stale Dynamic Client Registration (DCR) clients without disrupting active client sessions.
 
 ---
@@ -159,7 +158,7 @@ flowchart TD
 1. In the **Connect OAuth App** modal, select the **Claude Code** tab.
 2. For Claude Code CLI, run the auto-generated command:
    ```bash
-   claude mcp add kanban https://kanban.example.com/mcp/agent
+   claude mcp add --transport http kanban https://kanban.example.com/mcp/agent
    ```
 3. For Claude Desktop, add the server configuration to `claude_desktop_config.json`:
    ```json

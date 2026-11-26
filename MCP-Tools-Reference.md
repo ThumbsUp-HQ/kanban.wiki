@@ -222,13 +222,13 @@ sequenceDiagram
     participant DB as PostgreSQL Engine
 
     Note over Admin,MCP: Phase 1: Dry-Run Inspection
-    Admin->>MCP: Call purge_invalid_links(confirm=false)
+    Admin->>MCP: Call audit_and_purge_object_links(action="audit")
     MCP->>DB: Audit dangling links & compute blast radius
     DB-->>MCP: 14 broken links identified
     MCP-->>Admin: Return dry-run summary + ephemeral confirmation_token (valid 300s)
 
     Note over Admin,MCP: Phase 2: Explicit Two-Stage Execution
-    Admin->>MCP: Call purge_invalid_links(confirm=true, confirmation_token="tok_...")
+    Admin->>MCP: Call audit_and_purge_object_links(action="purge", confirmation_token="tok_...")
     MCP->>MCP: Verify AAL2 session & token validity
     MCP->>DB: BEGIN TX & DELETE dangling links & record audit event
     DB-->>MCP: 14 rows removed

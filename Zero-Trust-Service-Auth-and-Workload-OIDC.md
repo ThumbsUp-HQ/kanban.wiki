@@ -116,7 +116,7 @@ Policies are managed by administrators via `/api/v1/admin/workload-identities` (
 | `subject_pattern` | Glob or Regex (1 to 500 chars) | Matching pattern for token `sub` claim |
 | `required_claims_json` | JSON Object | Exact claims required in the OIDC JWT payload |
 | `surface` | `agent` or `docs` | Target MCP surface granted to the federated token |
-| `scopes` | List of Strings | Allowed OAuth scopes (e.g. `["agent", "read:issues"]`) |
+| `scopes` | List of Strings | Allowed OAuth scopes (e.g. `["agent:read", "agent:write"]`) |
 | `allowed_project_ids` | List of UUIDs or `None` | Restricts token access to specific project IDs |
 | `capability_mask` | Integer (`0` to `255`, default `255`) | Monotonic capability ceiling enforced by RLS |
 | `allowed_cidrs` | List of CIDR Strings or `None` | Restricts token exchange to specific IP subnets |
@@ -135,15 +135,16 @@ The `CredentialBoundary` bitmask restricts the maximum capabilities a token can 
 
 | Capability Bit | Bitmask Value | Description & Bound |
 | :--- | :--- | :--- |
-| `DENY_ALL` | `0x0000` (`0`) | Zero privilege; all operations rejected with `INSUFFICIENT_CAPABILITY` |
-| `READ_ISSUES` | `0x0001` (`1`) | Read work items and comments within project scope |
-| `WRITE_ISSUES` | `0x0002` (`2`) | Create and modify issues and work items |
-| `TRANSITION_ISSUES`| `0x0004` (`4`) | Execute workflow state transitions |
-| `READ_DOCS` | `0x0008` (`8`) | Access technical documentation and project stickies |
-| `WRITE_DOCS` | `0x0010` (`16`) | Author and edit documents |
-| `EXECUTE_AGENT` | `0x0020` (`32`) | Invoke autonomous agent helper routines |
-| `ADMIN_READ` | `0x0040` (`64`) | Read non-destructive system diagnostics |
-| `FULL_ADMIN` | `0x00FF` (`255`) | Complete administrative privileges |
+| `NONE` | `0x0000` (`0`) | Zero privilege; all operations rejected with `INSUFFICIENT_CAPABILITY` |
+| `VIEW` | `0x0001` (`1`) | Read issues, documents, stickies, and views |
+| `COMMENT` | `0x0002` (`2`) | Post comments and feedback |
+| `EDIT` | `0x0004` (`4`) | Create and modify issues, documents, and stickies |
+| `TRANSITION` | `0x0008` (`8`) | Execute workflow state transitions |
+| `LINK` | `0x0010` (`16`) | Create and delete typed object links |
+| `SHARE` | `0x0020` (`32`) | Manage object sharing and visibility |
+| `ADMIN` | `0x0040` (`64`) | Administrative settings and diagnostics |
+| `DELETE` | `0x0080` (`128`) | Permanent deletion of entities |
+| `ALL` | `0x00FF` (`255`) | Complete operational privileges |
 
 When an incoming request is authenticated:
 1. The middleware computes the effective capability set: $\text{Effective} = \text{UserRoleCapabilities} \cap \text{CredentialBoundary}$.
@@ -201,12 +202,17 @@ jobs:
 
       - name: Execute Model Context Protocol Tool
         run: |
-          curl -sLS -X POST "https://kanban.example.com/mcp/agent/tools/call" \
+          curl -sLS -X POST "https://kanban.example.com/mcp/agent" \
             -H "Authorization: Bearer ${{ steps.auth.outputs.mcp_token }}" \
             -H "Content-Type: application/json" \
             -d '{
-              "name": "read_ticket",
-              "arguments": {"identifier": "KAN-42", "lod": "summary"}
+              "jsonrpc": "2.0",
+              "id": 1,
+              "method": "tools/call",
+              "params": {
+                "name": "read_ticket",
+                "arguments": {"identifier": "KAN-42", "lod": "summary"}
+              }
             }'
 ```
 
@@ -229,10 +235,10 @@ kanban-automation:
         -d "subject_token_type=urn:ietf:params:oauth:token-type:jwt" \
         -d "audience=https://kanban.example.com/mcp/agent")
       TOKEN=$(echo "${RESPONSE}" | jq -r .access_token)
-      curl -sLS -X POST "https://kanban.example.com/mcp/agent/tools/call" \
+      curl -sLS -X POST "https://kanban.example.com/mcp/agent" \
         -H "Authorization: Bearer ${TOKEN}" \
         -H "Content-Type: application/json" \
-        -d '{"name": "search_tickets", "arguments": {"query": "CI Pipeline", "lod": "summary"}}'
+        -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_tickets", "arguments": {"query": "CI Pipeline", "lod": "summary"}}}'
 ```
 
 ---
