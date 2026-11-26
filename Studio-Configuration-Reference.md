@@ -141,8 +141,7 @@ The Project Studio (`/projects/:proj/settings`) configures project workflows, cu
 
 ---
 
-<a id="personal-settings"></a>
-### Personal Settings Studio
+### Personal Settings
 The Personal Settings Studio (`/settings` or `/profile`) provides comprehensive user identity self-service, including canonical timezone localization, avatar upload with automatic sanitization and cropping, password rotation with server-admin entropy rules, WebAuthn Passkeys, TOTP two-factor authentication, one-time emergency recovery codes, and external OIDC/LDAP identity account linking.
 
 ![Personal Settings - Desktop Light](images/slice5-personal-settings-desktop-1440x900-light.png)

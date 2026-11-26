@@ -13,7 +13,12 @@ Key security pillars:
 
 ---
 
-<a id="authentication"></a>
+## Authentication
+
+Account authentication enforces minimum entropy requirements (minimum 12 characters for standard users, 14 characters for Server Admins). Authentication cards support local password credentials, WebAuthn Passkeys, TOTP two-factor authentication, LDAPS/Active Directory, and multi-card OIDC/OAuth providers. Sessions are cryptographically sealed with monotonic idle and absolute timeout expirations.
+
+---
+
 ## Universal Access Control Model
 
 👍kanban unifies human users, user groups, and autonomous agent service-principals under a single Universal Object Graph access model.

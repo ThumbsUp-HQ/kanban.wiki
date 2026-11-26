@@ -131,8 +131,7 @@ The activity feed separates human conversation from automated audit logs and AI 
 
 ![Activity Stream and Audit History](images/28-activity-stream-audit.png)
 
-<a id="modules"></a>
-### Sprints, Cycles, and Functional Modules
+### Modules
 Work items bind directly to sprint cycles and functional modules with real-time velocity roll-ups:
 
 ![Sprint Cycle Planning and Velocity Tracking](images/24-cycles-sprints.png)
@@ -144,12 +143,10 @@ Two-stage deletion safety calculates the ripple impact across child issues, depe
 
 ![Delete Blast Radius Warning Modal](images/20-delete-blast-radius.png)
 
-<a id="auto-archive"></a>
-### Auto-Archive Policy
+### Auto-Archive
 Work items completed past the retention threshold are automatically moved to archive storage.
 
-<a id="labels"></a>
-### Labels & Tagging
+### Labels
 Multi-colored semantic labels support both workspace-level and project-level scopes, with optional mutual exclusion groups enforcing single-selection among conflicting categories.
 
 ---

@@ -16,8 +16,9 @@ The platform enforces Row-Level Security (FORCE RLS) at the PostgreSQL database 
 
 ---
 
-<a id="system-roles"></a>
-## The 7 Principal Tiers
+## System Roles
+
+### The 7 Principal Tiers
 
 1. **Guest (`WORKSPACE_GUEST` / `PROJECT_GUEST`):** Ephemeral or external collaborator. Confined strictly to explicitly shared objects with zero ambient project or workspace visibility.
 2. **Viewer (`WORKSPACE_VIEWER` / `PROJECT_VIEWER`):** Read-only stakeholder. Permitted to inspect un-restricted workspace or project assets, but cannot author or modify data.
@@ -29,8 +30,9 @@ The platform enforces Row-Level Security (FORCE RLS) at the PostgreSQL database 
 
 ---
 
-<a id="workspace-level-roles"></a>
-## Master Capability Matrix
+## Workspace-Level Roles
+
+### Master Capability Matrix
 
 | Operational Capability | Guest | Viewer | Member | Project Admin | Workspace Admin | Server Admin | Scoped MCP Agent |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |

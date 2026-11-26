@@ -308,50 +308,38 @@ Custom fields can be scoped at three tiers:
 
 ## Custom Field Configuration Attributes and Controls
 
-<a id="display-name"></a>
-### Display Name (`#display-name`)
+### Display Name
 The human-readable title of the custom field shown on ticket property rails, board cards, and table columns.
 
-<a id="slug"></a>
-### Field Slug (`#slug`)
+### Slug
 The unique, URL-safe ASCII identifier used in formulas, API payloads, and query filters.
 
-<a id="flavors"></a>
-### Field Flavors (`#flavors`)
+### Flavors
 Determines the underlying calculation mechanism: `scalar`, `formula`, `wasm`, or `nsjail`.
 
-<a id="sandbox-tier"></a>
-### Execution Sandbox Tier (`#sandbox-tier`)
+### Sandbox Tier
 Selects between in-process WebAssembly (`wasmtime` Tier A) and containerized Linux namespaces (`nsjail` Tier B). In Standalone mode, `nsjail` is gated.
 
-<a id="credential-mode"></a>
-### Ephemeral Credential Mode (`#credential-mode`)
+### Credential Mode
 Specifies whether the field executes with `INVOKING_USER` permissions or elevated `SERVICE_ACCOUNT` credentials.
 
-<a id="target-scope"></a>
-### Target Scope Tier (`#target-scope`)
+### Target Scope
 Controls the tenant boundary accessible to the custom field: `PROJECT`, `WORKSPACE`, or `SERVER`.
 
-<a id="output-formats"></a>
-### Output Formats (`#output-formats`)
+### Output Formats
 Canonical schema used to format and validate the output: `text`, `number`, `badge`, `severity_pill`, `url`, `markdown_snippet`, or `json_table`.
 
-<a id="format-metadata"></a>
-### Format Metadata Configuration (`#format-metadata`)
+### Format Metadata
 JSON metadata configuring format-specific options such as decimal precision, color tokens, and table column schemas.
 
-<a id="script-source"></a>
-### Custom Script Source (`#script-source`)
+### Script Source
 The Python AST expression, compiled WebAssembly module, or sandboxed script implementing the field calculation.
 
-<a id="egress-allowlist"></a>
-### Network Egress Allowlist (`#egress-allowlist`)
+### Egress Allowlist
 Explicit list of destination hosts accessible to `nsjail` tier scripts. Network access is disabled by default via `CLONE_NEWNET`.
 
-<a id="aal2-stepup"></a>
-### Mandatory AAL2 Step-Up (`#aal2-stepup`)
+### AAL2 Stepup
 Administrative modifications and scope escalations require recent multi-factor authentication (AAL2 verified within 900 seconds).
 
-<a id="approvals"></a>
-### Dual-Control Cryptographic Approvals (`#approvals`)
+### Approvals
 Escalating a field to workspace or server scope requires explicit cryptographic signing and approval by an administrator of that target tier.

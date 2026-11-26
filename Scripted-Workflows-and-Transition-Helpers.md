@@ -23,7 +23,6 @@ flowchart TD
 
 ---
 
-<a id="helper-architecture"></a>
 ## Helper Architecture
 
 Transition helpers operate across two execution tiers to balance latency and verification depth:
@@ -31,7 +30,6 @@ Transition helpers operate across two execution tiers to balance latency and ver
 1. **Tier A (Synchronous Wasm / In-Process):** Fast sub-25ms validators and mutators executing in memory or within sandboxed WebAssembly runtimes. These guarantee instantaneous rejection or field stamping without network round-trips.
 2. **Tier B (Asynchronous Autonomous Agent Gates):** Non-blocking background gates dispatched to local CLI harnesses (`agy -p`, `codex -p`), in-app SDK runners, or remote bare Git mirrors. These run comprehensive multi-file audits, build verifications, and forensic QA checks before approving the transition.
 
-<a id="failure-policies"></a>
 ### Failure Policies
 
 Every attached transition helper specifies an explicit failure policy to determine behavior when a helper times out, errors, or fails execution:
