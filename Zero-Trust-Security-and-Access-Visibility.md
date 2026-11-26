@@ -13,6 +13,12 @@ Key security pillars:
 
 ---
 
+## Authentication
+
+Account authentication enforces minimum entropy requirements (minimum 12 characters for standard users, 14 characters for Server Admins). Authentication cards support local password credentials, WebAuthn Passkeys, TOTP two-factor authentication, LDAPS/Active Directory, and multi-card OIDC/OAuth providers. Sessions are cryptographically sealed with monotonic idle and absolute timeout expirations.
+
+---
+
 ## Universal Access Control Model
 
 👍kanban unifies human users, user groups, and autonomous agent service-principals under a single Universal Object Graph access model.
@@ -29,7 +35,7 @@ flowchart TD
     
     subgraph AgentOBO["Agent On-Behalf-Of Clamping"]
         Combined --> Intersect{"Intersection (∩)"}
-        KeyScope["API Key Scope Constraints<br/>(Allowed surfaces, projects, tools)"] --> Intersect
+        KeyScope["API Key Scope Constraints - Allowed surfaces, projects, tools"] --> Intersect
         AgentGrant["Explicit Agent Grant"] --> Intersect
         Intersect --> Effective["Final Effective Agent Permission"]
     end
@@ -37,7 +43,7 @@ flowchart TD
 
 Where:
 - **Roles:** `Owner`, `Admin`, `Member`, `Guest`.
-- **Authoritative 8-Bit Capability Bitmask (`Capability(IntFlag)`):**
+- **Authoritative 8-Bit Capability Bitmask** (`Capability(IntFlag)`):
   * `VIEW` (`0x01` / `1`): Read ticket summary, description, and metadata.
   * `COMMENT` (`0x02` / `2`): Add comments to discussions and activity feeds.
   * `EDIT` (`0x04` / `4`): Mutate scalar fields, tags, and assignments.
@@ -47,7 +53,7 @@ Where:
   * `ADMIN` (`0x40` / `64`): Manage permissions, scripted fields, and audit settings.
   * `DELETE` (`0x80` / `128`): Soft-trash or permanently purge entities.
   * `ALL` (`0xFF` / `255`): Full administrative capability mask.
-- **`SCOPE_CAPABILITY_MAP`:** Maps OAuth/API key scopes to capabilities:
+- **SCOPE_CAPABILITY_MAP:** Maps OAuth/API key scopes to capabilities:
   * `session`: `Capability.ALL` (`0xFF`)
   * `read`, `agent:read`, `docs:read`, `admin:read`: `Capability.VIEW` (`0x01`)
   * `comment`: `Capability.VIEW | Capability.COMMENT` (`0x03`)
@@ -149,7 +155,7 @@ When an agent reads a resource with an elevated confidentiality label, its sessi
 
 Remote execution daemons and test runners never share general HTTP application ingress. Instead, they authenticate through a dedicated mutual TLS port:
 
-- **Dedicated Port `:8444`:** Distributed runners communicate exclusively with the orchestrator over port `:8444`. Port `:8921` handles human web traffic and general REST/MCP calls, while `:8444` enforces mandatory client certificate exchange.
+- **Dedicated Port :8444:** Distributed runners communicate exclusively with the orchestrator over port `:8444`. Port `:8921` handles human web traffic and general REST/MCP calls, while `:8444` enforces mandatory client certificate exchange.
 - **Cryptographic Proof-of-Possession (PoP):** During runner enrollment, the daemon generates a local private key and presents a hardware-bound CSR. Upon successful verification of the short-lived enrollment token (15-minute TTL), the orchestrator signs the client certificate. Every subsequent WebSocket connection requires a cryptographic Proof-of-Possession challenge, verifying the daemon possesses the matching private key before receiving build workloads.
 - **Hardware-Bound Certificate Rotation:** Certificates cannot be silently renewed. If a runner certificate expires or requires rotation, the administrator revokes the runner identity in `/admin/agent-runners` (requiring AAL2 step-up verification), mints a fresh enrollment token, and re-enrolls the runner host.
 

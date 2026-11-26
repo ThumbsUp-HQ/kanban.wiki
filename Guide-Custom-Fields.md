@@ -10,6 +10,8 @@ This comprehensive guide covers how Custom Fields work, where their values surfa
 
 Custom Fields allow project administrators and server administrators to attach computed or scalar attributes to issues. Whenever an issue is viewed, edited, or evaluated in a workflow, Custom Fields are resolved and formatted according to their output specifications.
 
+![Custom Fields Studio - Desktop Light](images/slice5-custom-fields-studio-desktop-1440x900-light.png)
+
 Custom field values automatically surface across the following surfaces in the web interface:
 
 - **Issue Properties Rail:** Located in the right sidebar of the issue detail screen. Displays the custom field label, current value (formatted as text, number, badge, severity pill, link, markdown snippet, or table), and cache status with an instant recalculate trigger.
@@ -22,6 +24,8 @@ Custom field values automatically surface across the following surfaces in the w
 ## 2. Choosing Between Execution Tiers
 
 👍kanban provides four distinct execution tiers for custom fields, balanced across performance, security isolation, and deployment modes:
+
+![Custom Fields Editor Tier A](images/slice5-custom-fields-editor-tier-a-desktop-1440x900-light.png)
 
 | Tier | Engine / Flavor | Latency Budget | Standalone Mode | Multi-Container Compose | Best Used For |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -151,6 +155,8 @@ Roll up total project issues and blockers using WebAssembly or Multi-Container n
 
 Every custom field produces output formatted according to one of seven canonical schemas:
 
+![Custom Fields Structured Format](images/slice5-custom-fields-structured-format-desktop-1440x900-light.png)
+
 ### 1. `text`
 Single-line formatted string with optional prefix and monospace font.
 ```json
@@ -266,60 +272,59 @@ This evaluates your formula or script against a mock issue payload or existing i
 
 ### Scope Escalation and AAL2 Dual-Control Approval
 Custom fields can be scoped at three tiers:
-- **`PROJECT` Scope:** Can only read and affect issues within the parent project. Requires Project Administrator privileges.
-- **`WORKSPACE` Scope:** Can read issues across all projects in the workspace.
-- **`SERVER` Scope:** Global fields available across all workspaces.
+- **PROJECT Scope:** Can only read and affect issues within the parent project. Requires Project Administrator privileges.
+- **WORKSPACE Scope:** Can read issues across all projects in the workspace.
+- **SERVER Scope:** Global fields available across all workspaces.
 
-**Dual-Control Governance:** Escalating a custom field definition from `PROJECT` to `WORKSPACE` or `SERVER` scope (or running with elevated Service Account credentials rather than `INVOKING_USER`) requires cryptographic approval by an administrator of that target tier with active Authenticator Assurance Level 2 (AAL2 / WebAuthn / TOTP) session elevation.
+![Custom Fields Dual Control Escalation](images/slice5-custom-fields-escalation-dual-control-desktop-1440x900-light.png)
+
+**Dual-Control Governance:** Escalating a custom field definition from `PROJECT` to `WORKSPACE` or `SERVER` scope (or running with elevated Service Principal credentials `PROJECT_ADMIN_SP` or `SERVER_ADMIN_SP` rather than `INVOKING_USER`) requires cryptographic approval by an administrator of that target tier with active Authenticator Assurance Level 2 (AAL2 / WebAuthn / TOTP) session elevation.
+
+### Step-by-Step Guide: Authoring & Requesting Dual-Control Custom Scripted Fields
+
+1. **Navigate to Custom Fields Studio:** Open `/projects/<PROJECT_KEY>/settings/custom-fields` and click **+ New Custom Field**.
+2. **Configure Baseline Attributes:** Set the Display Name (e.g. `Cross-Project Security Compliance Score`), confirm the automatically generated Field Slug (`cross-proj-sec-score`), select the Flavor / Tier (`formula` or `wasm`), and choose the Output Format (`severity_pill` or `number`).
+3. **Select Elevated Scope or Service Principal:** In the Target Scope Tier dropdown, select `WORKSPACE` or `SERVER`. Optionally select Credential Mode as `PROJECT_ADMIN_SP` or `SERVER_ADMIN_SP` if elevated service authority is required. The UI immediately renders an amber unmissable Dual-Control Escalation Banner warning of the expanded tenant blast radius.
+4. **Draft and Test Execute:** Author your formula expression or compiled module, then click **Test Execute** to verify execution in memory against sample payloads.
+5. **Submit Escalation Request:** Click **Save & Request Escalation**. An escalation proposal is created and dispatched to the approval queue with pending status.
+6. **Independent Admin Review & Cryptographic Approval:** A distinct Workspace or Server Administrator opens `/projects/<PROJECT_KEY>/settings/custom-fields` (or the Escalation Approvals panel), inspects the script source, requested scope, credential mode, and blast radius, clicks **Approve Escalation**, and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (biometric Passkey, hardware FIDO2 key, or 6-digit TOTP code). Upon AAL2 verification, the approval is cryptographically sealed, logged in the activity ledger, and the escalated custom field activates immediately.
 
 ---
 
 ## Custom Field Configuration Attributes and Controls
 
-<a id="display-name"></a>
-### Display Name (`#display-name`)
+### Display Name
 The human-readable title of the custom field shown on ticket property rails, board cards, and table columns.
 
-<a id="slug"></a>
-### Field Slug (`#slug`)
+### Slug
 The unique, URL-safe ASCII identifier used in formulas, API payloads, and query filters.
 
-<a id="flavors"></a>
-### Field Flavors (`#flavors`)
+### Flavors
 Determines the underlying calculation mechanism: `scalar`, `formula`, `wasm`, or `nsjail`.
 
-<a id="sandbox-tier"></a>
-### Execution Sandbox Tier (`#sandbox-tier`)
+### Sandbox Tier
 Selects between in-process WebAssembly (`wasmtime` Tier A) and containerized Linux namespaces (`nsjail` Tier B). In Standalone mode, `nsjail` is gated.
 
-<a id="credential-mode"></a>
-### Ephemeral Credential Mode (`#credential-mode`)
-Specifies whether the field executes with `INVOKING_USER` permissions or elevated `SERVICE_ACCOUNT` credentials.
+### Credential Mode
+Specifies whether the field executes with `INVOKING_USER` permissions or elevated `PROJECT_ADMIN_SP` / `SERVER_ADMIN_SP` service principal credentials.
 
-<a id="target-scope"></a>
-### Target Scope Tier (`#target-scope`)
+### Target Scope
 Controls the tenant boundary accessible to the custom field: `PROJECT`, `WORKSPACE`, or `SERVER`.
 
-<a id="output-formats"></a>
-### Output Formats (`#output-formats`)
+### Output Formats
 Canonical schema used to format and validate the output: `text`, `number`, `badge`, `severity_pill`, `url`, `markdown_snippet`, or `json_table`.
 
-<a id="format-metadata"></a>
-### Format Metadata Configuration (`#format-metadata`)
+### Format Metadata
 JSON metadata configuring format-specific options such as decimal precision, color tokens, and table column schemas.
 
-<a id="script-source"></a>
-### Custom Script Source (`#script-source`)
+### Script Source
 The Python AST expression, compiled WebAssembly module, or sandboxed script implementing the field calculation.
 
-<a id="egress-allowlist"></a>
-### Network Egress Allowlist (`#egress-allowlist`)
+### Egress Allowlist
 Explicit list of destination hosts accessible to `nsjail` tier scripts. Network access is disabled by default via `CLONE_NEWNET`.
 
-<a id="aal2-stepup"></a>
-### Mandatory AAL2 Step-Up (`#aal2-stepup`)
+### AAL2 Stepup
 Administrative modifications and scope escalations require recent multi-factor authentication (AAL2 verified within 900 seconds).
 
-<a id="approvals"></a>
-### Dual-Control Cryptographic Approvals (`#approvals`)
+### Approvals
 Escalating a field to workspace or server scope requires explicit cryptographic signing and approval by an administrator of that target tier.
