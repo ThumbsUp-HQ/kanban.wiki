@@ -28,9 +28,9 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspace-settings`)
 | `trash_retention_days` | Duration soft-deleted items remain in Trash before permanent purge | Integer between 7 and 365 days | 30 | Governs compliance data retention and recovery windows |
 | `mcp_key_max_ttl_days` | Maximum validity period permitted for minted MCP API keys | Integer between 1 and 365 days | 90 | Caps autonomous agent credential lifetimes |
 | `air_gap_mode` | Strict isolation mode blocking external cloud AI and external egress | Boolean (`true` / `false`) | `false` | When active, restricts AI execution strictly to local Ollama and on-prem runners |
-| `default_skip_loaded_sequence_numbers` | Realtime WebSocket event optimization toggle | Boolean (`true` / `false`) | `false` | Skips already-cached sequence events to minimize client bandwidth |
+| `default_skip_loaded_sequence_numbers` | Agent-Safe Sequence Numbering policy toggle | Boolean (`true` / `false`) | `false` | Skips culturally and technically loaded sequence numbers (`13`, `69`, `88`, `404`, `420`, `666`, `1337`, `1488`) during issue sequence allocation |
 | `issue_export_enabled` | Allows exporting work items to JSON or CSV archives | Boolean (`true` / `false`) | `true` | Controlled data exfiltration prevention |
-| `issue_export_allowed_roles` | Explicit RBAC roles permitted to export work item data | List of role strings (`"workspace_admin"`, `"project_admin"`, `"member"`, `"guest"`) | All 4 roles | Restricts bulk export capability to authorized team members |
+| `issue_export_allowed_roles` | Explicit RBAC roles permitted to export work item data | List of role strings (`"workspace_admin"`, `"project_admin"`, `"member"`, `"guest"`) | `["workspace_admin", "project_admin", "member"]` | Restricts bulk export capability to authorized team members |
 | `issue_import_enabled` | Allows lossless ingestion from external trackers | Boolean (`true` / `false`) | `true` | Gates administrative bulk ingestion workflows |
 | `report_export_enabled` | Allows exporting statistical flow reports and audit logs | Boolean (`true` / `false`) | `true` | Governs access to compliance and telemetry exports |
 | `report_export_allowed_roles` | Roles allowed to download statistical flow telemetry | List of role strings (`"ADMIN"`, `"MEMBER"`) | Both roles | Prevents unauthorized aggregation of engineering velocity data |
@@ -46,9 +46,9 @@ The Workspace Studio (`/workspaces/:ws/settings` or `/admin/workspace-settings`)
 - **trash_retention_days:** Defines how many days soft-deleted work items, docs, stickies, and cycles reside in the Trash Studio (`/trash`) before being permanently purged by the background vacuum worker. Values range from 7 to 365 days (default 30 days).
 - **mcp_key_max_ttl_days:** Upper boundary enforced when administrators or developers mint Model Context Protocol (MCP) scoped tokens. The backend rejects any key creation request specifying a TTL exceeding this configured cap (1 to 365 days, default 90 days).
 - **air_gap_mode:** When set to `true`, 👍kanban activates zero-external-egress enforcement. All outbound requests to cloud AI providers (OpenAI, Gemini) and remote webhooks are fail-closed blocked at the transport layer, restricting agent pipelines exclusively to LAN Ollama servers and local CLI runners.
-- **default_skip_loaded_sequence_numbers:** An optimization flag for high-throughput teams. When enabled, WebSocket clients receiving state updates skip downloading historical activity sequence packets that the client has already recorded in IndexedDB.
+- **default_skip_loaded_sequence_numbers:** An Agent-Safe Sequence Numbering policy flag. When enabled, the sequence allocator automatically skips culturally and technically loaded issue sequence numbers (`13`, `69`, `88`, `404`, `420`, `666`, `1337`, `1488`) during work item creation (DB/API default `false`).
 - **issue_export_enabled:** Master toggle for work item data extraction. Disabling this flag blocks `/api/v1/projects/{project}/issues/export` across both the REST API and the web interface to prevent bulk data exfiltration.
-- **issue_export_allowed_roles:** Role allowlist determining who can trigger issue exports. Configurable with combinations of `"workspace_admin"`, `"project_admin"`, `"member"`, and `"guest"`.
+- **issue_export_allowed_roles:** Role allowlist determining who can trigger issue exports. Configurable with combinations of `"workspace_admin"`, `"project_admin"`, `"member"`, and `"guest"`, defaulting to `["workspace_admin", "project_admin", "member"]` (3 roles, excluding guest accounts).
 - **issue_import_enabled:** Administrative toggle governing data ingestion from external platforms (Plane, Jira, GitHub, Linear). Disabling this blocks `/api/v1/admin/imports` to preserve data integrity during audit periods.
 - **report_export_enabled:** Controls whether statistical flow telemetry, Monte Carlo lead-time forecasts, and velocity percentiles can be downloaded as CSV or JSON payloads.
 - **report_export_allowed_roles:** Specifies the minimum permission tier required to export engineering flow reports (options include `"ADMIN"` and `"MEMBER"`).
@@ -175,7 +175,7 @@ The Workflow Transition Studio (`/projects/:proj/settings/workflows`) coordinate
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `name` | Descriptive label for transition helper hook | UTF-8 String (1 to 128 characters) | Required | Displayed in pipeline lists, dry-run logs, and error explanations |
+| `name` | Descriptive label for transition helper hook | UTF-8 String (1 to 120 characters) | Required | Displayed in pipeline lists, dry-run logs, and error explanations |
 | `from_state` | Origin workflow state of the transition rule | Valid state name or `null` (Any state) | `null` (Wildcard) | Restricts hook evaluation to specific card movements |
 | `to_state` | Destination workflow state of the transition | Valid project state name | Required | The target column being protected by the transition helper |
 | `hook_kind` | Execution engine and evaluation timing | `"sync_validator"`, `"sync_mutator"`, `"agent_interceptor"` | `"sync_validator"` | Governs execution latency and synchronous vs asynchronous processing |
@@ -192,7 +192,7 @@ The Workflow Transition Studio (`/projects/:proj/settings/workflows`) coordinate
 
 ### Setting-by-Setting Technical Paragraphs (Workflow Transition Studio & Repo Bindings)
 
-- **name:** The user-defined identifier assigned to the workflow hook (such as `qa-done-gate` or `enforce-pr-link`). Appears on pipeline transition cards, dry-run evaluation outputs, and timeline rejection entries.
+- **name:** The user-defined identifier assigned to the workflow hook (such as `qa-done-gate` or `enforce-pr-link`, 1 to 120 characters). Appears on pipeline transition cards, dry-run evaluation outputs, and timeline rejection entries.
 - **from_state:** The initial state of the card before transition (e.g. `In Progress`). Selecting `null` creates a wildcard rule matching transitions originating from any state into `to_state`.
 - **to_state:** The protected destination state (e.g. `Done`). The card cannot land in this state until all attached synchronous validators pass and all asynchronous agent gates approve.
 - **hook_kind:** Defines the execution engine: `"sync_validator"` runs fast in-process WebAssembly checks (<25ms); `"sync_mutator"` applies deterministic property updates; `"agent_interceptor"` dispatches an asynchronous background gate to an AI model or test runner.
@@ -242,9 +242,9 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) manages dyna
 
 | Field Name | What It Controls | Allowed Values / Format | Default | Security / Operational Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| `name` | Human-readable custom field title | String (1 to 64 characters) | Required | Displayed on ticket rails, table columns, and board badges |
+| `name` | Human-readable custom field title | String (1 to 80 characters) | Required | Displayed on ticket rails, table columns, and board badges |
 | `slug` | Unique identifier used in formulas and API queries | Lowercase alphanumeric ASCII with hyphens | Derived from name | Used in formula expressions and API JSON properties |
-| `flavor` | Execution tier and underlying calculation engine | `"scalar"`, `"formula"`, `"wasm"`, `"nsjail"` | `"formula"` | Determines execution latency and Standalone mode compatibility |
+| `flavor` | Execution tier and underlying calculation engine | `"scalar"`, `"formula"`, `"wasm"`, `"nsjail"` | `"scalar"` | Determines execution latency and Standalone mode compatibility |
 | `sandbox_tier` | Multi-tier sandbox engine used for execution | `"scalar"`, `"wasm"` (Tier A), `"nsjail"` (Tier B) | `"wasm"` | `nsjail` requires multi-container compose; fail-closed in standalone |
 | `credential_mode` | Identity token provided during script execution | `"INVOKING_USER"`, `"PROJECT_ADMIN_SP"`, `"SERVER_ADMIN_SP"` | `"INVOKING_USER"` | Elevated service principal modes require dual-control cryptographic approval |
 | `target_scope` | Maximum tenant visibility boundary of the field | `"PROJECT"`, `"WORKSPACE"`, `"SERVER"` | `"PROJECT"` | Escalation beyond `PROJECT` requires AAL2 administrative step-up |
@@ -257,9 +257,9 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) manages dyna
 
 ### Setting-by-Setting Technical Paragraphs (Custom Fields Studio & Dual-Control Escalation)
 
-- **name:** The human-facing label displayed on ticket property rails, table view columns, and board card badges. Rendered alongside a subtle test tube icon (`🧪`) for computed fields.
+- **name:** The human-facing label displayed on ticket property rails, table view columns, and board card badges (1 to 80 characters). Rendered alongside a subtle test tube icon (`🧪`) for computed fields.
 - **slug:** The immutable ASCII identifier representing the custom field in JSON payloads, query filters, and Safe Formula references. Derived automatically from the field name upon creation.
-- **flavor:** The computation tier. `"scalar"` stores static values; `"formula"` executes deterministic Python AST math in-process (<5ms); `"wasm"` runs compiled WebAssembly modules via `wasmtime` (<25ms); `"nsjail"` executes Linux container scripts (<250ms).
+- **flavor:** The computation tier. UI defaults to `"scalar"` (`CustomFieldDefinitionEditor.tsx` line 245; stores static values); `"formula"` executes deterministic Python AST math in-process (<5ms); `"wasm"` runs compiled WebAssembly modules via `wasmtime` (<25ms; API tier default); `"nsjail"` executes Linux container scripts (<250ms).
 - **sandbox_tier:** Selects between in-process WebAssembly (`wasm` Tier A) and containerized namespace isolation (`nsjail` Tier B). In Standalone mode, `nsjail` is fail-closed disabled with `SANDBOX_UNAVAILABLE_IN_STANDALONE`.
 - **credential_mode:** Determines which identity credentials are provided to the script during execution. `"INVOKING_USER"` executes strictly within the permissions of the calling user. `"PROJECT_ADMIN_SP"` executes with Project Admin service principal authority. `"SERVER_ADMIN_SP"` executes with Server Admin service principal authority and mandates dual-control approval.
 - **target_scope:** Controls the data visibility boundary of the field. `"PROJECT"` scope can only read issues within the active project. Escalating to `"WORKSPACE"` (reading across all workspace projects) or `"SERVER"` (global) requires dual-control cryptographic sign-off.
@@ -278,8 +278,6 @@ The Custom Fields Studio (`/projects/:proj/settings/custom-fields`) manages dyna
 4. **Draft and Test Execute:** Author your formula expression or script logic, then click **Test Execute** to simulate evaluation in memory against sample payloads.
 5. **Submit for Approval:** Click **Save & Request Escalation**. The field enters `pending` approval status.
 6. **Independent AAL2 Review & Approval:** A distinct Workspace or Server Administrator opens the Custom Fields Studio, inspects the script source, requested scope, and blast radius, clicks **Approve Escalation**, and provides fresh Authenticator Assurance Level 2 (AAL2) credentials (Passkey, security key, or TOTP). Once verified, the field is activated and logged in the immutable audit ledger.
-
----
 
 ---
 

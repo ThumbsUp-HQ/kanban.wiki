@@ -14,7 +14,7 @@ In traditional project management tools, workflow rules are either simple notifi
 flowchart TD
     Drag["User / Agent moves card: In Progress -> Done"] --> HelperEngine["Transition Helper Engine"]
     HelperEngine --> Stage1["Stage 1: Synchronous Validator (Tier A Wasm) - Verify blockers resolved - Verify Definition of Done criteria & PR links"]
-    Stage1 -->|PASS| Stage2["Stage 2: Synchronous Field Mutator (Tier A) - Auto-set closed_at timestamp - Update cycle velocity counters"]
+    Stage1 -->|PASS| Stage2["Stage 2: Synchronous Field Mutator (Tier A) - Auto-tag labels & priority - Update cycle velocity counters"]
     Stage1 -->|VETO| VetoInstant["Transition Rejected (422 Unprocessable)"]
     Stage2 --> Stage3["Stage 3: Asynchronous Gate Hold (Tier B Async Agent) - Card enters pending_agent_gate hold (⏳🤖) - Dispatches forensic audit to agent"]
     Stage3 -->|Approved| Approved["Gate Approved (✅🤖) - Card lands cleanly in Done column"]
@@ -199,7 +199,7 @@ This walkthrough captures an end-to-end verification on a fresh standalone `👍
 ### 2. Define the `reality-checker` Agent (`/admin/agents`)
 1. Open **Autonomous Agent Definitions Studio** (`/admin/agents`) and click **+ Register Agent**.
 2. Configure Harness Kind as `in_app_sdk`, Provider Kind as `ollama`, and Model as `nemotron-3-super:latest`.
-3. Set Timeout to `60000` ms (matching the `StructuredRequest.ttft_deadline_ms` limit of `<= 60000` ms).
+3. Set Timeout to `60000` ms (matching the `StructuredRequest.ttft_deadline_ms` limit of `<= 300000` ms, 1..300000).
 4. Enter System Instructions defaulting to `"reject"` unless the ticket includes checked-off Definition of Done items, passing unit test and build outputs, and explicit forensic verification proof.
 
 ![Reality-Checker Agent Definition using ollama/nemotron-3-super:latest](images/rc-ollama-02-agent-definition.png)
