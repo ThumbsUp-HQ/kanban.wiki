@@ -9,7 +9,7 @@ Key security pillars:
 2. **Zero-Context Fail-Closed Execution:** Unbound database sessions return zero rows.
 3. **Explicit Access Visibility:** Every ticket, doc, and sticky renders an explicit sharing manifest with zero cross-tenant enumeration.
 4. **Agent On-Behalf-Of (OBO) Key Scoping:** Agent permissions are computed strictly as the mathematical intersection of the calling user's permissions and the API key's scope.
-5. **MCP Read-Taint High-Water Mark Defense:** Prevents autonomous agents from exfiltrating sensitive data read from higher-privilege scopes into lower-privilege write targets.
+5. **Explicit CredentialBoundary Key Scoping Defense:** Enforces strict project, workspace, and global boundaries via PostgreSQL FORCE RLS and MCP pre-dispatch tool clamping.
 
 ---
 
@@ -121,33 +121,35 @@ To prevent malicious actors from scanning IDs or usernames:
 
 ---
 
-## MCP Read-Taint High-Water Mark Defense
+## Explicit CredentialBoundary Key Scoping Defense
 
-Autonomous LLMs can be tricked by prompt injection into reading confidential documents and writing excerpts into public tickets. 👍kanban prevents this through **Read-Taint Tracking**:
+Autonomous LLMs require deterministic, unbypassable boundary enforcement rather than fragile stateful session tracking. 👍kanban guarantees boundary isolation through **Explicit CredentialBoundary Key Scoping**:
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Agent as Autonomous Agent
-    participant Gateway as MCP Gateway Taint Engine
-    participant PrivateDoc as Confidential Doc (Tier: PRIVATE)
-    participant PublicTicket as Public Ticket (Tier: PUBLIC)
+    participant Gateway as MCP Gateway
+    participant DB as PostgreSQL (FORCE RLS)
+    participant ProjA as Project A (Allowed Scope)
+    participant ProjB as Project B (Restricted Scope)
 
-    Agent->>Gateway: read_doc(id='confidential_spec')
-    Gateway->>PrivateDoc: Fetch Document
-    PrivateDoc-->>Gateway: Return Content
-    Gateway->>Gateway: Elevate Agent Session High-Water Mark to PRIVATE
-    Gateway-->>Agent: Deliver Markdown Payload
+    Note over Agent,Gateway: API Key Scoped to Project A (kb_agt_*)
+    Agent->>Gateway: read_ticket(key='PROJ-A-1')
+    Gateway->>DB: Query Ticket (RLSContext credential_boundary)
+    DB-->>Gateway: Row Verified & Delivered (HTTP 200)
+    Gateway-->>Agent: Ticket Markdown Delivered
 
-    Note over Agent: Later in conversation...
-    Agent->>Gateway: update_ticket(id='public_bug', body=...)
-    Gateway->>Gateway: Check Destination Scope (PUBLIC) vs High-Water Mark (PRIVATE)
-    Gateway-->>Agent: 403 Forbidden (CROSS_SCOPE_TAINT_CONFIRMATION_REQUIRED)
+    Note over Agent: Agent attempts cross-project inspection
+    Agent->>Gateway: read_ticket(key='PROJ-B-1')
+    Gateway->>DB: Query Ticket (RLSContext credential_boundary)
+    DB-->>Gateway: RLS Filters Out Row (Zero Rows / 404 Not Found)
+    Gateway-->>Agent: 404 Not Found (Entity Not Visible)
 ```
 
 ![Agent Kill Switch and Immediate Session Revocation](images/18-agent-kill-switch.png)
 
-When an agent reads a resource with an elevated confidentiality label, its session high-water mark increases. Any subsequent write operation to a lower-privilege target is halted immediately with an error requiring human operator confirmation.
+Every MCP key declares an explicit boundary tier (`project`, `workspace`, or `global`) and an allowed capability bitmask. The backend passes `credential_boundary` directly into the database session via `RLSContext`, ensuring PostgreSQL `FORCE ROW LEVEL SECURITY` kernel policies (`app_credential_workspaces()`, `app_credential_projects()`) filter rows natively without stateful taint session tracking.
 
 ---
 
