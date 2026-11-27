@@ -149,6 +149,13 @@ Work items completed past the retention threshold are automatically moved to arc
 ### Labels
 Multi-colored semantic labels support both workspace-level and project-level scopes, with optional mutual exclusion groups enforcing single-selection among conflicting categories.
 
+### CSV and Password-Protected ZIP (AES-256) Import and Export
+👍kanban provides bulk data portability with cryptographic export protection and automated schema ingestion:
+- **Standard CSV Default Export:** Fast, uncompressed tabular export of issues and metadata adhering to standard RFC 4180 CSV formatting, ideal for spreadsheets and external reporting.
+- **AES-256 Password-Protected ZIP Archives:** Encrypted archive exports bundling issues, sub-tasks, and raw attachment files inside a password-protected ZIP container using industry-standard AES-256 encryption.
+- **Attachment Bundling:** Complete asset inclusion retaining original filenames, content hashes, and MIME types in a dedicated `attachments/` folder within the encrypted archive.
+- **CSV Import Column Mapping:** Interactive import wizard supporting automatic header detection and manual column mapping for titles, descriptions, priorities, states, assignees, and custom field values.
+
 ---
 
 ## PostgreSQL Issue Copy and Deep Subtree Duplication Procedure
