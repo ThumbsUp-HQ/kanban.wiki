@@ -98,12 +98,16 @@ sequenceDiagram
 
 To halt runaway execution loops when automated QA gates or specialist reviews repeatedly veto code changes:
 1. **Configurable Threshold:** Workflow transition hooks define a `max_rework_attempts` threshold (default: 3).
-2. **Rejection Streak Tracking:** The `issues` table tracks consecutive rejections (`rework_rejection_streak`) and trip timestamps (`rework_tripped_at`).
-3. **Tripping the Breaker:** If an agent's submission fails verification 3 times consecutively, the system trips the breaker:
+2. **Rejection Streak Tracking:** The `issues` table tracks consecutive QA content rejections (`rework_rejection_streak`) and trip timestamps (`rework_tripped_at`).
+3. **Timeouts & System Error Isolation (`⚠️🤖` vs. `🛑🤖`):**
+   - **`GATE_TIMEOUT` / `TIMED_OUT`:** Records `decision="timed_out"`, `outcome_kind="timeout"`, `system_error=False`, posts a `🛑🤖 Gate` timeout header (or returns `pending_agent_gate` if the HTTP/MCP synchronous wait deadline expires first), fails closed, and **does NOT increment `rework_rejection_streak`**.
+   - **Non-Timeout Infrastructure/Harness Errors (`HARNESS_ERROR`, `CONTEXT_BUILD_FAILED`, `ENTITY_LOAD_FAILED`, `HARNESS_UNAVAILABLE`):** Record `decision="error"`, `outcome_kind="system_error"`, `system_error=True`, post a `⚠️🤖 Gate` warning header, fail closed, and **do NOT increment `rework_rejection_streak`**.
+   - **QA Content Vetoes (`decision="reject"`):** Post a `🛑🤖 Gate` rejection comment and **increment `rework_rejection_streak`**.
+4. **Tripping the Breaker:** If an agent's submission fails QA verification 3 times consecutively, the system trips the breaker:
    - Sets `rework_tripped_at = clock_timestamp()`.
    - Agent-initiated state transitions are blocked with `409 REWORK_LOOP_LIMIT_EXCEEDED`.
    - Renders a prominent `🛑🤖 Tripped Rework Breaker` banner on the web issue screen.
-4. **Human Reset Governance:** Agents are strictly forbidden from resetting their own circuit breaker (API returns `403 FORBIDDEN`). Only a human engineer can review the blockage and clear the breaker:
+5. **Human Reset Governance:** Agents are strictly forbidden from resetting their own circuit breaker (API returns `403 FORBIDDEN`). Only a human engineer can review the blockage and clear the breaker:
    - Manually transitioning the ticket automatically resets the streak to 0.
    - Alternatively, human admins can trigger `POST /api/v1/issues/{key}/reset-rework-breaker`.
 

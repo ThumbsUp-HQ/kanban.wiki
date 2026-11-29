@@ -315,26 +315,40 @@ sequenceDiagram
 - **CLI Example:** `kanban-cli-admin manage_custom_fields_and_scripts --action="list" --project=KAN`
 
 ### 8. `manage_workflow_interceptors`
-- **Description:** Configure pre-transition helper hooks (validators, mutators, async agent gates).
+- **Description:** Configure pre-transition helper hooks (Tier A sync validators/mutators and Tier B `agent_interceptor` gates).
 - **Required Parameters:**
-  - `action` (string): `list`, `create_hook`, `update_hook`, `reorder_pipeline`, `dry_run`.
+  - `action` (string): `help`, `list`, `attach`, `update`, `reorder`, `enable`, `disable`, `detach`, `dry_run`.
 - **Optional Parameters:**
-  - `project` (string): Project key.
-  - `from_state` / `to_state` (strings): State transition rule.
-  - `hook_kind` (string): `sync_validator`, `sync_mutator`, `async_agent_gate`.
-  - `ordered_hook_ids` (array of strings): Execution sequence.
-  - `sample_ticket` (object): Test ticket for zero-persistence dry-run.
+  - `project` (string): Project human key (e.g. `KAN`) or UUID.
+  - `hook` (string): Workflow hook UUID or unique name.
+  - `name` (string): Hook name when attaching.
+  - `from_state` / `to_state` (strings): Source state name, UUID, or `*` wildcard (`from_state`), and target state name or UUID (`to_state`).
+  - `hook_kind` (string): `sync_validator`, `sync_mutator`, `agent_interceptor`.
+  - `failure_policy` (string): `fail_closed` (default) or `fail_open_warn`.
+  - `wasm_module_sha256` (string): SHA-256 hex digest of approved Wasm module.
+  - `agent` (string): Agent definition slug or UUID (required for `agent_interceptor`).
+  - `allowed_mutable_fields` (array of strings): Fields a mutator is permitted to modify.
+  - `ordered_hook_ids` (array of strings): Complete ordered list of hook IDs for `reorder`.
+  - `issue` / `sample_ticket` (string / object): Live issue key or synthetic ticket payload for `dry_run`.
+  - `confirm` (boolean): Explicit two-stage confirmation for destructive `detach`.
+  - `lod` (string): Level of detail (`summary`, `standard`, `full`).
 - **CLI Example:** `kanban-cli-admin manage_workflow_interceptors --action="list" --project=KAN`
 
 ### 9. `manage_ai_and_agent_runners`
-- **Description:** Register LLM provider endpoints, configure token caps, and define CLI pipe harnesses or mTLS runner pools.
+- **Description:** Register LLM provider endpoints, configure token caps, manage autonomous agent definitions, and govern mTLS runner nodes.
 - **Required Parameters:**
-  - `action` (string): `list_providers`, `upsert_provider`, `set_token_cap`, `register_runner_pool`.
+  - `action` (string): `list_providers`, `upsert_provider`, `disable_provider`, `set_budget`, `get_budget_usage`, `upsert_agent_definition`, `list_agent_definitions`, `delete_agent_definition`, `mint_runner_enrollment_token`, `list_remote_runners`, `revoke_remote_runner`, `help`.
 - **Optional Parameters:**
-  - `provider_kind` (string): `openai`, `gemini`, `ollama`, `cli_pipe`, `remote_runner`.
-  - `base_url` (string): Endpoint URL.
-  - `token_cap` (integer): Monthly or billing period token ceiling.
-  - `mcp_allowed_tools` (array of strings): Allowlist of tools permitted for this runner.
+  - `provider_kind` (string): `openai`, `ollama`, `gemini`, `fixture`.
+  - `harness_kind` (string): `in_app_sdk`, `cli_pipe`, `remote_runner`.
+  - `base_url` (string): Endpoint URL (HTTPS or loopback).
+  - `model_allowlist` / `model_id` (array / string): Permitted model names and target model ID.
+  - `settings` (object): Provider settings including `timeout_ms`, `cutoff_timeout_ms`, and `num_ctx` (`2048..262144` for `ollama`).
+  - `token_cap` / `period_kind` (integer / string): `daily` or `monthly` token budget cap (`0..10000000000`).
+  - `repo_access_mode` (string): `none`, `bare_git_tools`, `ro_vfs_mount`.
+  - `mcp_allowed_tools` (array of strings): Allowlist of MCP tools permitted for the agent definition.
+  - `timeout_ms` (integer): Agent execution timeout (`1000..600000` ms).
+  - `confirm` (boolean): Two-stage confirmation flag for destructive actions.
 - **CLI Example:** `kanban-cli-admin manage_ai_and_agent_runners --action="list_providers"`
 
 ### 10. `override_ticket_provenance`

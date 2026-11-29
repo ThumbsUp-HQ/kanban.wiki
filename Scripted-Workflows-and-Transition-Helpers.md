@@ -58,7 +58,7 @@ Project Administrators configure transition pipelines through the visual studio 
 2. **Select Transition Rule:** Locate the transition rule card matching your target lifecycle change (e.g. `In Progress -> Done` or `In Review -> Done`).
 3. **Click Attach Hook:** Click the **+ Attach Hook** button on the transition rule card to open the Attach Workflow Hook Dialog.
 4. **Configure Hook Metadata:** Specify a descriptive Hook Name (e.g. `reality-checker-done-gate`), select the Hook Kind (`sync_validator`, `sync_mutator`, or `agent_interceptor`), and choose the Failure Policy (`fail_closed` to block transition on error/timeout, or `fail_open_warn` to log a warning while permitting the transition).
-5. **Select Engine or Agent Definition:** For Wasm modules, choose an approved module. For Agent Interceptors, select the registered Agent Definition (grouped by harness: CLI Pipe, In-App SDK, or Remote Runner); the dialog auto-populates the agent's real timeout (between 1 and 300,000 ms, e.g. `60000ms`). If using mutators, select permitted mutable fields (`labels`, `priority`, `assignees`, `start_date`, `due_date`, `cycle`, or `custom_fields.<slug>`).
+5. **Select Engine or Agent Definition:** For Wasm modules, choose an approved module. For Agent Interceptors, select the registered Agent Definition (grouped by harness: CLI Pipe, In-App SDK, or Remote Runner); the dialog auto-populates the agent's real timeout (between `1,000` and `600,000` ms, up to 10 minutes, e.g. `60000` ms). If using mutators, select permitted mutable fields (`labels`, `priority`, `assignees`, `start_date`, `due_date`, `cycle`, or `custom_fields.<slug>`).
 6. **Save Hook:** Click **Attach Hook** to save the rule to the pipeline.
 7. **Simulate in Dry-Run Drawer:** Click the **Dry-Run** button on the transition rule, select a sample ticket fixture or live issue key, click **Run Dry-Run** to execute the pipeline inside a simulated non-mutating sandbox, and inspect individual hook execution timings (e.g. `1.2ms`, `3.4ms`), returned logs, and allowed/vetoed verdicts before deploying to production.
 
@@ -106,11 +106,35 @@ Autonomous agents evaluating transition gates often require access to source cod
 
 ### Step-by-Step Guide: Binding Git Repositories
 
-1. **Access Project Repository Bindings:** Navigate to `/projects/<PROJECT_KEY>/settings/workflows` and scroll down to the Git Repository Bindings section.
+1. **Access Project Repository Bindings:** Navigate to `/projects/<PROJECT_KEY>/settings/workflows` and scroll down to the Git Repository Bindings section (or call `POST /api/v1/projects/{project}/repo-bindings`).
 2. **Open Repository Binding Dialog:** Click **+ Bind Git Repository** to open the repository configuration drawer.
-3. **Specify Binding Parameters:** Enter the Repository Slug (e.g. `kanban-core`), remote repository URL (`remote_url`), default tracking branch or ref (`default_ref`, e.g. `main`), access mode (`ro_vfs_mount` or `bare_git_tools`), and optional credential binding (`workspace-pat` or `ssh-key`).
-4. **Enforce Read-Only Security Invariant:** The backend provisions a bare mirror under `/var/lib/kanban/repos/<project>/<slug>.git` with strict read-only POSIX permissions (`:ro`). Even if an agent gains shell execution capability inside a runner, commits or branch writes are rejected at the filesystem level.
-5. **Verify Live Mirror Refresh:** Click **Refresh Mirror** to trigger an immediate background fetch and inspect the last sync timestamp, head commit SHA, and branch count directly in the status table.
+3. **Specify Binding Parameters:** Enter the Repository Slug (e.g. `kanban-core`), remote repository URL (`remote_url`), default tracking branch or ref (`default_ref`, e.g. `main`), access mode (`bare_git_tools` or `ro_vfs_mount`), and optional credential binding (`workspace-pat` or `ssh-key`).
+4. **Enforce Read-Only Security Invariant:** `MirrorManager` resolves the bare mirror storage root via `KANBAN_REPO_MIRROR_DIR` or `KANBAN_GIT_MIRRORS_DIR` (falling back to `$KB_DATA_DIR/git-mirrors` or `/var/lib/kanban/data/git-mirrors`) and writes each bare mirror to `<base_dir>/<workspace_id>/<binding_id>.git` (`<workspace_id>/<binding_id>.git`). Before each gate dispatch (`_load_repo_context`), 👍kanban automatically invokes `MirrorManager` (`sync=True`) to fetch the pinned commit SHA cleanly with `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`, while blocking all writes at the tool and filesystem boundary.
+5. **Verify Live Mirror Refresh:** Click **Refresh Mirror** (or `POST /api/v1/repo-bindings/{binding_id}/refresh`) to trigger an immediate background fetch and inspect the last sync timestamp, head commit SHA, and error status directly in the status table.
+
+### Read-Only Repository & Vision Inspection Tools (`InAppSdkHarness`)
+
+When an `agent_interceptor` runs with `repo_access_mode` set to `bare_git_tools` or `ro_vfs_mount` and a bound project repository mirror, `InAppSdkHarness` exposes 6 read-only `BareGitRepoToolkit` tools pinned to `repo_context.head_commit` (executed via `git --git-dir=<mirror_path>` with secret-path exclusions such as `.env*`, `*.pem`, `*.key`, `.ssh/*`, and `secrets.*`):
+
+| Tool | Purpose & Rules | Budget / Bounds |
+| :--- | :--- | :--- |
+| `repo_tree` | List files and directories at the pinned commit (`path`, `max_depth` 1..6, default 3). | Max `1000` entries per call |
+| `repo_read_file` | Read 1-indexed line ranges (`start_line`, `end_line`, max 400 lines) of text files, including `.svg` XML sources. | Max `1 MiB` blob size; `32 KiB` (`32,768` bytes) per tool output |
+| `repo_view_image` | Inspect commit-pinned raster screenshots (`.png`, `.jpg`/`.jpeg`, `.webp`) visually as `ChatImage` attachments. Rejects `.svg` / XML / HTML payloads (use `repo_read_file` for `.svg`). | Max `2 MiB` per file, `8192x8192` px; max `6` images/run, `4` images/turn, `6 MiB` total |
+| `repo_grep` | Literal string search across the pinned commit (`pattern` up to 200 chars, optional `path`). | Secret-path excludes applied |
+| `repo_git_log` | Inspect commit history leading to the pinned commit (`path`, `max_commits` 1..50, default 20). | Read-only commit log |
+| `repo_git_diff` | Unified diff between `base_ref` and the pinned commit (`base_ref`, optional `path`). | Secret diff blocks stripped |
+
+During the multi-turn tool loop, `InAppSdkHarness` enforces bounded budgets (`MAX_TURNS_LIMIT = 7` tool turns, `MAX_TOOL_CALLS_LIMIT = 28` total tool calls, `MAX_TOTAL_TOOL_OUTPUT_BYTES = 81,920` bytes / `80 KiB` cumulative text output, `32,768` bytes / `32 KiB` per-call output, and up to `6` images / `6 MiB` total image bytes), followed by a dedicated final verdict turn with tools disabled.
+
+### Clean-Room Evidence Rules & Error vs. Veto Semantics
+
+- **Ticket Key Placeholder Resolution:** `HARDENED_GATE_PREAMBLE` instructs the gate that template placeholders such as `<TICKET_ID>`, `<ISSUE_KEY>`, or `<KEY>` in ticket prose refer to `transition.issue` (for example, inspect `docs/qa/<transition.issue>/` directly via `repo_tree` rather than scanning all of `docs/qa`).
+- **Prior Agent Comment Exclusion:** `_load_issue_comments` filters out comments authored by `AgentDefinition.principal_id` or `Principal.principal_type IN ('AGENT', 'SERVICE_PRINCIPAL')` at the SQL query level (`IssueComment.author_id.not_in(...)`), and the preamble instructs the gate to ignore any historical `🛑🤖 Gate` or `⚠️🤖 Gate` markers and verify state directly at `repo_context.head_commit`.
+- **Timeouts, `⚠️🤖` System Errors, and `🛑🤖` QA Content Vetoes:**
+  - `GATE_TIMEOUT` / `TIMED_OUT` records `decision = "timed_out"`, `outcome_kind = "timeout"`, `system_error = False`, posts a `🛑🤖 Gate` timeout header (or returns `pending_agent_gate` if the HTTP/MCP synchronous wait deadline expires first), fails closed, and **does NOT increment `rework_rejection_streak`**.
+  - Non-timeout infrastructure/harness failures (`HARNESS_ERROR`, `CONTEXT_BUILD_FAILED`, `ENTITY_LOAD_FAILED`, `HARNESS_UNAVAILABLE`) record `decision = "error"`, `outcome_kind = "system_error"`, `system_error = True`, post a `⚠️🤖 Gate` warning comment, fail closed, and **do NOT increment `rework_rejection_streak`**.
+  - Genuine QA content vetoes (`decision = "reject"`) post a `🛑🤖 Gate` comment, increment `rework_rejection_streak`, trip the circuit breaker when `rework_rejection_streak >= max_rework_attempts` (default `3`), and require a human transition or `POST /api/v1/issues/{key}/reset-rework-breaker` to reset.
 
 ---
 
@@ -139,27 +163,34 @@ stateDiagram-v2
 
 ---
 
-## The Easiest 3-Step Recipe to Implement an Automated QA Gate on `Done`
+## The 4-Step 👍kanban Gate Wiring Sequence
 
-You can enforce automated Definition-of-Done verification on any project board in three steps without writing custom glue code:
+You can enforce automated Definition-of-Done verification and clean-room repository audits on any project board in four steps without writing custom glue code:
 
 ### Step 1: Register and Probe Your AI Provider (`/admin/ai`)
-1. Open **AI Providers & Token Caps Studio** at `/admin/ai` and click **+ Register Provider**.
-2. Place your API secret key in the **API Secret Key** field at the top of the drawer (optional for local Ollama), configure the **HTTP Base URL** and hard **Cutoff Timeout (ms)** (for example `20000` ms or `35000` ms), and click **🔍 Probe Models** to replace defaults exclusively with live discovered models.
+1. Open **AI Providers & Token Caps Studio** at `/admin/ai` (or call `POST /api/v1/workspaces/{ws}/ai-providers`) and click **+ Register Provider**.
+2. Place your API secret key in **API Secret Key** at the top of the drawer (optional for local Ollama), configure the **HTTP Base URL** and **Cutoff Timeout (ms)** (`1,000` to `600,000` ms, up to 10 minutes), and click **🔍 Probe Models** to populate `model_allowlist` exclusively with live discovered models.
+3. For `ollama` providers, open **Advanced Settings** (`advanced-settings-details`) and confirm **Context Window (num_ctx)** (`2,048` to `262,144` tokens, default `65,536`; must exceed `Max Tokens`).
 
 ![Gemini Provider Editor with Top API Key and Probed Models](images/62-ai-provider-gemini-top-key-probe.png)
 
 ![Ollama Provider Editor with Live Probed Models and Cutoff Timeout](images/63-ai-provider-ollama-probed-models.png)
 
-### Step 2: Register an Agent Definition (`/admin/agents`)
-1. Open **Autonomous Agent Definitions Studio** at `/admin/agents` and click **+ Register Agent**.
-2. Choose **In-App SDK**, pick your provider (`ollama`, `openai`, or `gemini`), click one of the **Probed Models** quick-pick chips (such as `gemma3:4b` or `gpt-4o-mini`), set the timeout cutoff, and enter your QA rubric in **System Instructions**.
+### Step 2: Bind a Read-Only `:ro` Git Repository Mirror (`/projects/<KEY>/settings/workflows`)
+1. Open your project's **Workflow Transition Studio** at `/projects/<KEY>/settings/workflows` (or call `POST /api/v1/projects/{project}/repo-bindings`).
+2. Click **+ Bind Git Repository**, set the repository slug, `remote_url`, `default_ref`, and `access_mode` (`bare_git_tools` or `ro_vfs_mount`), then click **Refresh Mirror** (`POST /api/v1/repo-bindings/{binding_id}/refresh`) to confirm the initial bare mirror clone under `<KANBAN_REPO_MIRROR_DIR>/<workspace_id>/<binding_id>.git`.
+3. Every subsequent gate execution automatically runs a pre-gate `MirrorManager` fetch (`sync=True`) so the agent always inspects the latest commit at `repo_context.head_commit`.
+
+### Step 3: Register and Validate Your Agent Definition (`/admin/agents`)
+1. Open **Autonomous Agent Definitions Studio** at `/admin/agents` (or call `POST /api/v1/workspaces/{ws}/agent-definitions`) and click **+ Register Agent**.
+2. Choose **In-App SDK** (`in_app_sdk`), pick your provider (`ollama`, `openai`, or `gemini`), select a probed model, configure **Repository Access Mode** (`bare_git_tools` or `ro_vfs_mount`), choose permitted read-only MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`), set `timeout_ms` (default `60,000` ms, up to `600,000` ms), and provide System Instructions (or leave empty to apply default `load_reality_checker_guidance()`).
+3. Click **Test Validation** (`POST /api/v1/agent-definitions/{agent}:validate`) to verify context rendering and policy checks before attaching the agent to a transition rule.
 
 ![QA Done Gate Agent Definition with Probed Model Quick-Picks](images/64-agent-qa-done-definition.png)
 
-### Step 3: Attach the Hook to `In Progress -> Done` via `+ Workflow`
-1. On the Kanban board, click **+ Workflow** on the **Done** column header (or open `/projects/KAN/settings/workflows`).
-2. Select `From State: In Progress`, `To State: Done`, `Hook Kind: Agent Transition Helper`, your `@qa-done-gate` agent, and `Failure Policy: Fail-Closed`, then click **Attach Hook**.
+### Step 4: Attach the `* Any State -> Done` `agent_interceptor` Hook
+1. On the Kanban board, click **+ Workflow** on the **Done** column header (or open `/projects/<KEY>/settings/workflows`).
+2. Select `From State: * Any State` (wildcard `null` origin so transitions from any column into `Done` are gated), `To State: Done`, `Hook Kind: agent_interceptor`, your registered `@qa-done-gate` / `@reality-checker` agent, `Failure Policy: Fail-Closed` (`fail_closed`), and an effective timeout up to `600,000` ms (`10` minutes), then click **Attach Hook**.
 
 ![Attach Workflow Helper Hook Dialog for In Progress to Done](images/65-workflow-attach-qa-done-gate.png)
 
@@ -199,7 +230,7 @@ This walkthrough captures an end-to-end verification on a fresh standalone `👍
 ### 2. Define the `reality-checker` Agent (`/admin/agents`)
 1. Open **Autonomous Agent Definitions Studio** (`/admin/agents`) and click **+ Register Agent**.
 2. Configure Harness Kind as `in_app_sdk`, Provider Kind as `ollama`, and Model as `nemotron-3-super:latest`.
-3. Set Timeout to `60000` ms (matching the `StructuredRequest.ttft_deadline_ms` limit of `<= 300000` ms, 1..300000).
+3. Set Timeout to `60000` ms (supported range `1,000` to `600,000` ms across `StructuredRequest.ttft_deadline_ms` and `ChatTurnRequest.ttft_deadline_ms`).
 4. Enter System Instructions defaulting to `"reject"` unless the ticket includes checked-off Definition of Done items, passing unit test and build outputs, and explicit forensic verification proof.
 
 ![Reality-Checker Agent Definition using ollama/nemotron-3-super:latest](images/rc-ollama-02-agent-definition.png)

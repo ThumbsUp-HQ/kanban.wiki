@@ -39,22 +39,13 @@ flowchart TD
 
 ## Provider Architecture and Abstraction Layer
 
-The engine abstracts all AI interactions behind a clean, asynchronous provider protocol (`agent/providers/base.py`):
+The engine abstracts all AI interactions behind asynchronous provider protocols in `agent/providers/base.py`:
 
-```python
-class LLMProvider(ABC):
-    @abstractmethod
-    async def complete(self, prompt: str, system: str | None = None, **kwargs) -> CompletionResult:
-        """Execute a text completion or FIM generation."""
+- **`LLMProvider`:** Core completion (`stream_complete`), typed JSON schema generation (`generate_structured`), vector embeddings (`embed_batch`), and health probing (`health_probe`).
+- **`ToolCallingProvider`:** Multi-turn tool-calling chat via `chat_turn(ChatTurnRequest) -> ChatTurnResponse`, carrying `ToolDefinition` schemas, structured `ChatToolCall` outputs, `num_ctx`, and multimodal `ChatImage` attachments (`image/png`, `image/jpeg`, `image/webp`, up to `8192x8192` px, `MAX_CHAT_IMAGES = 8`, `MAX_IMAGE_BASE64_CHARS = 2,800,000`).
+- **`ToolProbingProvider`:** Single-turn streaming tool-call probe via `probe_tool_call(ToolCallRequest) -> ToolProbeResult` with early abort upon the first structured `EmittedToolCall` (`kanban-agent validate-tool-call`).
 
-    @abstractmethod
-    async def chat(self, messages: list[ChatMessage], **kwargs) -> ChatResult:
-        """Execute a multi-turn conversation with tool calling."""
-
-    @abstractmethod
-    async def embed(self, texts: list[str]) -> list[list[float]]:
-        """Generate vector embeddings for semantic search."""
-```
+For `ollama` providers, `OllamaSettings` (`agent/providers/ollama.py`) enforces `model_allowlist` (`min_length=1`, matching the API's `>= 1` non-empty model requirement), `num_ctx` (`2048..262144`, default `65536`, fallback `KANBAN_OLLAMA_NUM_CTX`), `read_timeout_s` (`1.0..600.0`), and `allowed_ollama_cidrs` SSRF pinning (`resolve_and_pin` auto-populating loopback `127.0.0.0/8` and `::1/128` or host `/32` / `/128` CIDRs with `follow_redirects=False` and `trust_env=False`).
 
 ## Supported Runtimes
 
@@ -161,15 +152,17 @@ The Token Budget Modal (`AiBudgetModal.tsx`) provides granular control over orga
 
 ## Sampling Parameters
 
-Sampling parameters calibrate model behavior across deterministic verification gates versus open-ended synthesis:
+Sampling and provider execution parameters calibrate model behavior across deterministic verification gates versus open-ended synthesis:
 
-| Parameter | UI Control | Range / Allowed Values | Default | Purpose & Invariant |
+| Parameter | UI Control / Settings Key | Range / Allowed Values | Default | Purpose & Invariant |
 | :--- | :--- | :--- | :--- | :--- |
-| `temperature` | `provider-temperature-input` | `0.0` to `2.0` | `0.7` | Governs randomness. Use low values (`0.1` to `0.3`) for deterministic code generation, test gates, and QA verdicts. |
-| `top_p` | `provider-top-p-input` | `0.0` to `1.0` | `1.0` | Nucleus sampling threshold pruning low-probability tokens from generation. |
-| `max_tokens` | `provider-max-tokens-input` | `1` to `128000` | `4096` | Upper bound on generation tokens for completion and reasoning traces. |
-| `timeout_ms` | `provider-timeout-ms-input` | `1000` to `300000` ms | `30000` ms | Hard ceiling on provider HTTP requests. Maximum 300s reasoning ceiling. |
-| `mtls_client_cert_pem` | `provider-mtls-cert-input` | PEM Certificate | Empty | Optional client certificate for mutual TLS provider connections. |
+| `temperature` | `provider-temperature-input` (`settings.temperature`) | `0.0` to `2.0` | `0.7` | Governs randomness. Use low values (`0.1` to `0.3`) for deterministic code generation, test gates, and QA verdicts. |
+| `top_p` | `provider-top-p-input` (`settings.top_p`) | `0.0` to `1.0` | `1.0` | Nucleus sampling threshold pruning low-probability tokens from generation. |
+| `max_tokens` | `provider-max-tokens-input` (`settings.max_tokens`) | `1` to `128000` | `4096` | Upper bound on generation tokens for completion and reasoning traces. |
+| `num_ctx` | `provider-num-ctx-input` (`settings.num_ctx`, `ollama` only) | `2048` to `262144` (integer, `> max_tokens`) | `65536` | Total prompt, tool, and output context window requested from the Ollama provider; overridable via `KANBAN_OLLAMA_NUM_CTX` or `--num-ctx`. |
+| `timeout_ms` / `cutoff_timeout_ms` | `provider-timeout-ms-input` (`settings.timeout_ms`, `settings.cutoff_timeout_ms`) | `1000` to `600000` ms | `30000` ms | Hard ceiling on provider HTTP requests (up to 10 minutes). |
+| `model_allowlist` | `provider-models-input` | `>= 1` non-empty model IDs (API enforced) | Probed list | Permitted model identifiers; `OllamaSettings` and the provider API require at least 1 model. |
+| `mtls_client_cert_pem` | `provider-mtls-cert-input` (`settings.mtls_client_cert_pem`) | PEM Certificate | Empty | Optional client certificate for mutual TLS provider connections. |
 
 ---
 
@@ -201,7 +194,8 @@ flowchart LR
 ![Agent Definitions Studio Overview](images/44-admin-agent-definitions.png)
 
 ### Definition Capabilities:
-- **Role and Model Mapping:** Bind specific personas (such as `reality-checker`, `security-auditor`, `code-reviewer`) to optimal models (Gemini 2.5 Flash, GPT-4o, DeepSeek-R1).
+- **Workspace & Project APIs:** Registered via `POST /api/v1/workspaces/{ws}/agent-definitions` (or `/api/v1/admin/agent-definitions`) and validated via `POST /api/v1/agent-definitions/{agent}:validate` (or `/api/v1/admin/agent-definitions/{agent}:validate`).
+- **Role and Model Mapping:** Bind specific personas (such as `reality-checker`, `security-auditor`, `code-reviewer`) to optimal models. When `system_instructions_md` is empty (or `reality_checker` is enabled), `InAppSdkHarness` automatically prepends `load_reality_checker_guidance()` for clean-room, evidence-based verification.
 - **Harness Selection:** Select `in_app_sdk` (in-process LLM calling), `cli_pipe` (sandboxed zero-shell command pipe), or `remote_runner` (distributed mTLS build worker).
 - **Tool Allowlist Scoping:** Strictly restrict which MCP tools each agent principal can invoke, enforcing least privilege (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`).
 - **Interactive Validation Modal:** Test and validate agent definitions before deploying them to live project workflows.
@@ -220,7 +214,7 @@ When configuring autonomous agents in `AgentDefinitionEditorDrawer.tsx`, adminis
 | :--- | :--- | :--- | :--- |
 | `none` | Zero filesystem access | `none` | Agent operates purely on ticket metadata, comments, and in-app documents without cloning or mounting code. |
 | `ro_vfs_mount` | Read-Only VFS Mount | None | Mounts the Git repository strictly read-only within the execution container (`CLONE_NEWNS`). Ideal for forensic QA and static code review. |
-| `bare_git_tools` | Bare Git Read-Only Tools | None | Provides read-only bare Git inspection tools in an isolated tmpfs directory. Prevents repo modification while permitting fast commit, diff, and tree inspection. |
+| `bare_git_tools` | Bare Git Read-Only Tools | None | Executes read-only `git --git-dir=<mirror_path>` inspection tools (`repo_tree`, `repo_read_file`, `repo_view_image`, `repo_grep`, `repo_git_log`, `repo_git_diff`) directly against the persisted bare mirror under `KANBAN_REPO_MIRROR_DIR` (`/var/lib/kanban/data/git-mirrors/<workspace_id>/<binding_id>.git`) at `repo_context.head_commit`. |
 
 ---
 
@@ -304,22 +298,44 @@ In test suites, providers are swapped with `FixtureLLMProvider` and `FixtureCLIR
 - Simulates network timeouts, rate limit errors (`429`), and malformed responses to verify system resilience.
 
 ### Local Agent CLI Diagnostics
-Engineers can validate transition helpers and AI workflows locally via the command line:
+Engineers can validate tool calling and transition helpers locally via `kanban-agent`:
 
 ```bash
-# Validate a transition helper against a ticket fixture
+# Probe single-turn streaming tool calling against a provider or HTTP cassette
+kanban-agent validate-tool-call \
+  --provider ollama \
+  --base-url http://127.0.0.1:11434 \
+  --model qwen2.5-coder:7b \
+  --num-ctx 65536 \
+  --http-cassette tests/fixtures/ai/tool_probe.yaml
+
+# Validate a transition helper against a ticket fixture (or record an HTTP cassette)
 kanban-agent validate-transition \
-  --ticket-file test_ticket.json \
-  --from-state in_progress \
-  --to-state done \
-  --dry-run
+  --agent-config agent.yaml \
+  --ticket-file test_ticket.yaml \
+  --repo-path /path/to/repo \
+  --from-state "In Progress" \
+  --to-state "Done" \
+  --provider ollama \
+  --base-url http://127.0.0.1:11434 \
+  --model qwen2.5-coder:7b \
+  --num-ctx 65536 \
+  --record-http-cassette recorded_gate.yaml
 ```
+
+Key CLI flags supported across `validate-tool-call` and `validate-transition`:
+- `--provider`: `fixture`, `ollama`, `gemini`, `openai` (plus `router` and `cli_pipe` on `validate-tool-call`).
+- `--base-url`: Provider base endpoint URL (e.g. `http://127.0.0.1:11434`).
+- `--model`: Target model identifier overriding `agent_config.model_id`.
+- `--num-ctx`: Ollama context window size (`2048` to `262144`, default `65536`).
+- `--http-cassette`: Replay recorded HTTP wire exchanges offline via `CassetteTransport`.
+- `--record-http-cassette` (`validate-transition`): Record scrubbed live HTTP exchanges via `RecordingTransport` for deterministic CI regression tests.
 
 ---
 
 ## Multi-Provider Benchmark Cutoff Timeout Guide
 
-Every AI provider configuration and agent definition exposes a configurable hard cutoff timeout (`timeout_ms`, `1000` to `300000` ms). At runtime, `GateWorkerRunner` enforces `cutoff_ms = min(provider.timeout_ms, agent.timeout_ms)`. When an upstream model exceeds `cutoff_ms`, the worker raises `GATE_TIMEOUT` and **fails closed**, leaving the ticket in its source state with zero hung workers.
+Every AI provider configuration, workflow hook, project default, and agent definition exposes a configurable cutoff timeout (`timeout_ms`, `1000` to `600000` ms, up to 10 minutes). At runtime, `resolve_effective_gate_timeout_ms` (`kanban/workflows/gate_types.py`) resolves precedence strictly as `hook -> project -> agent -> 60,000 ms` (clamped to `[1000, 600000]` ms), and `GateWorkerRunner` caps that effective budget by `provider.settings.timeout_ms` (`min(provider.settings.timeout_ms, resolved_gate_timeout_ms)`). When an upstream model exceeds the effective cutoff, the worker raises `GATE_TIMEOUT` (`decision="timed_out"`, `outcome_kind="timeout"`, `system_error=False`, posting a `🛑🤖 Gate` timeout header while leaving `rework_rejection_streak` unchanged; non-timeout harness/infrastructure errors record `system_error=True` with a `⚠️🤖 Gate` warning) and **fails closed**, leaving the ticket in its source state with zero hung workers.
 
 ### Live Full-Stack In-Transition Benchmark Matrix (In Progress -> Done)
 
@@ -348,7 +364,7 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 1. Open the AI Providers Studio at `/admin/ai` (or workspace settings at `/workspaces/{ws}/settings`).
 2. Click `+ Register Provider` (`register-provider-btn`) to open the `AiProviderEditorDrawer`.
 3. Choose the provider preset or set `provider_kind`: for Google Gemini, click `Gemini` preset (`preset-gemini-btn`), enter display name `Google Gemini Workspace`, base URL `https://generativelanguage.googleapis.com`, paste API key, click `Probe Models` (`probe-models-btn`) to populate the model list (`gemini-2.5-flash`, `gemini-2.5-pro`), and set timeout ceiling (`15000` to `20000` ms). For OpenAI / Compatible, click `OpenAI` preset (`preset-openai-btn`), enter display name, base URL `https://api.openai.com/v1`, paste API key, and probe or select models (`gpt-4o`, `gpt-4o-mini`). For Local Ollama, click `Ollama` preset (`preset-ollama-btn`), enter display name `Local Ollama Runtime`, base URL `http://127.0.0.1:11434`, residency tier `local_only`, and click `Probe Models` to discover locally hosted models (`llama3.2:latest`, `qwen2.5-coder:latest`). API key is optional for local runtimes.
-4. Expand `Advanced Settings` (`advanced-settings-details`) to adjust temperature (default `0.7`), top-p (default `1.0`), max tokens (default `4096`), and optional mTLS client certificates.
+4. Expand `Advanced Settings` (`advanced-settings-details`) to adjust temperature (default `0.7`), top-p (default `1.0`), max tokens (default `4096`), `Context Window (num_ctx)` (`2048` to `262144`, default `65536`, rendered for `ollama` only), and optional mTLS client certificates.
 5. Click `Register Provider` (`save-provider-btn` in create mode, or `Save Provider` when editing existing configs).
 6. Reorder failover priority stack using drag handles or Up/Down buttons (`move-up-btn-{id}`, `move-down-btn-{id}`). The system attempts providers in priority order, falling back cleanly on timeouts or HTTP 5xx errors.
 7. To enforce zero cloud egress, navigate to Workspace Settings and enable `air_gap_mode = true`. Outbound cloud connections and provider create/update attempts for `openai` and `gemini` are rejected with HTTP 409 `AIR_GAP_EGRESS_DENIED` (model probing and connection tests return HTTP 200 with `{"ok": false, "error_code": "AIR_GAP_EGRESS_DENIED", ...}`), while local zero-egress Ollama queries continue without interruption.
@@ -366,9 +382,9 @@ Measured end-to-end against `kanban-liveqa-2` (embedded PostgreSQL 16 + `FORCE R
 4. Configure harness specifics: for `in_app_sdk`, select `provider_kind` (`gemini`, `openai`, `ollama`) and `model_id`; for `cli_pipe`, select pre-approved binary (`agy` or `codex`) and CLI args (`["-p"]`); for `remote_runner`, select target pool slug (`default`).
 5. Select `repo_access_mode` (`none`, `ro_vfs_mount`, `bare_git_tools`) and check allowed MCP tools (`search_tickets`, `read_ticket`, `search_knowledge`, `read_doc`).
 6. Enter System Instructions in Markdown directing agent persona and verification rules.
-7. Set timeout (`timeout_ms`, default 60000ms, up to 300000ms / 300s).
+7. Set timeout (`timeout_ms`, default 60000ms, up to 600000ms / 10m).
 8. Click `Save Agent` (`save-agent-btn`).
-9. Click `Test Validation` (`validate-agent-btn-{id}`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (`=== 1. RENDERED CONTEXT ===`, `=== 2. TOOL TRACE ===`, `=== 3. LATENCY & TOKENS ===`, `=== 4. SCHEMA & POLICY STATUS ===`).
+9. Click `Test Validation` (`validate-agent-btn-{id}`, calling `POST /api/v1/agent-definitions/{agent}:validate`) to open the `AgentValidationModal`. The system executes a non-destructive test trace and renders a 4-section report (`=== 1. RENDERED CONTEXT ===`, `=== 2. TOOL TRACE ===`, `=== 3. LATENCY & TOKENS ===`, `=== 4. SCHEMA & POLICY STATUS ===`).
 
 ### Guide D: Enrolling Non-Root mTLS Runners
 1. Navigate to Remote Runners Studio at `/admin/agent-runners`.
