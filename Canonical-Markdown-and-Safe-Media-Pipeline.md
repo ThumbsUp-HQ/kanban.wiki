@@ -70,11 +70,11 @@ SVG files uploaded or embedded in documentation can contain malicious `<script>`
 - SVGs are sanitized on upload to strip all script nodes, external references, and foreign objects.
 - When rendered in the browser, SVGs are loaded via sandboxed `<iframe>` elements or `<img>` tags where script execution is disabled by the browser engine.
 
-### Media Proxying and SSRF Protection
+### Media Proxying, `<MediaViewport>`, and SSRF Protection
 
-When documentation references external image URLs, the image is retrieved through a hardened server-side media proxy:
-- **Cryptographic HMAC Signature:** Images are signed with a server-side HMAC key (`GET /api/v1/media-proxy?u=<url>&sig=<HMAC>`) preventing open proxy abuse.
-- **Private Subnet Blocking:** The media proxy forbids connections to loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), and private RFC 1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`).
+When documentation or tickets reference external image URLs, the image is retrieved through a hardened server-side media proxy and rendered inside `<MediaViewport>` (with `10% - 800%` pan/zoom, backdrop cycle, lightbox, and non-blocking error fallback UI if an upstream host fails or is blocked):
+- **Dual-Auth Access (`sig`/`exp` OR Authenticated Session):** `GET /api/v1/media-proxy?u=<url>` accepts either an HMAC-SHA256 signed query (`sig` + `exp`) OR an authenticated session/Bearer principal, while failing closed (`401`/`403`) for unauthenticated callers without a valid signature before any URL parsing or DNS lookup.
+- **Private Subnet Blocking & Bounded SSRF-Pinned Redirects:** The media proxy forbids connections to loopback (`127.0.0.0/8`), link-local (`169.254.0.0/16`), and private RFC 1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) after DNS resolution with socket IP pinning, and follows at most `<= 3` SSRF-pinned redirects (`MAX_REDIRECT_HOPS = 3`). Operators can configure split-horizon hostnames via `KANBAN_MEDIA_PROXY_ALLOWED_HOSTS`.
 - **IP Leak Prevention:** Users viewing tickets do not expose their local IP address or browser fingerprint to external third-party image hosts.
 - **Content-Type Validation:** Responses are validated to ensure only genuine image MIME types (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) are proxied.
 
@@ -86,15 +86,15 @@ sequenceDiagram
     participant DNS as DNS Resolver & IP Validator
     participant Ext as Remote Image Host
 
-    Browser->>App: GET /api/v1/media-proxy?u=<url>&sig=<HMAC>
-    App->>App: Verify HMAC Signature
-    App->>DNS: Resolve Hostname to IP & Pin Socket
-    alt IP in RFC 1918 / Loopback / Link-Local
+    Browser->>App: GET /api/v1/media-proxy?u=<url>[&sig=<HMAC>&exp=<ts>]
+    App->>App: Verify HMAC (sig/exp) OR Authenticated Session
+    App->>DNS: Resolve Hostname to IP & Pin Socket (<= 3 redirects)
+    alt IP in RFC 1918 / Loopback / Link-Local (and not in KANBAN_MEDIA_PROXY_ALLOWED_HOSTS)
         DNS-->>App: Rejected (SSRF Blocked)
-        App-->>Browser: 403 Forbidden (SSRF Violation)
+        App-->>Browser: 403 Forbidden (SSRF Violation -> MediaViewport fallback)
     else Public Internet IP
         DNS-->>App: Approved Public IP
-        App->>Ext: GET Request (Strict Timeout & Max Size)
+        App->>Ext: GET Request (Strict Timeout & Max Size <= 10 MB)
         Ext-->>App: Image Stream
         App->>App: Verify Image Magic Bytes & MIME Type
         App-->>Browser: Proxied Image (Cache-Control: public, max-age=86400)

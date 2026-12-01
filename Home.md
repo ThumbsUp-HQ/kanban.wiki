@@ -44,20 +44,25 @@ flowchart TD
 
 ## Visual Tour: Platform Highlights
 
-### Enterprise Workspace and Project Hub
-The workspace home delivers clear project visibility, team velocity metrics, and seamless multi-project navigation with responsive layouts across desktop, tablet, and mobile displays.
+### Enterprise Workspace, Custom Icons, and In-Place Switchers
+The workspace home defaults to the `General (👍)` workspace and delivers clear project visibility, team velocity metrics, and seamless multi-project navigation across desktop, tablet, and mobile displays. Both workspaces and projects support custom icons (emoji or uploaded image), and the Topbar and Sidebar provide in-place combobox switchers for switching workspaces and projects without losing context.
 
 ![Workspace Home and Project Overview](images/05-workspace-home.png)
 
 ### Breathable Whitespace Board and High-Contrast Theming
-The core Kanban board features sub-16ms smooth drag-and-drop, semantic emoji hints, configurable WIP limits, and an enterprise dark theme for reduced eye strain during extended operational sessions.
+The core Kanban board features sub-16ms smooth drag-and-drop, card flip/reverse-flip peek transitions, `44x44px` touch card reorder pill buttons, semantic emoji hints, configurable WIP limits, custom workflow state emojis (such as `💡 Crazy_Ideas`), and an enterprise dark theme for reduced eye strain during extended operational sessions.
 
 ![Enterprise Whitespace Board View](images/06-board-view.png)
 
 ![Dark Theme Enterprise Kanban Board](images/22-dark-theme-board.png)
 
-### Keyboard-Driven Command Palette
-Global keyboard shortcuts (`Ctrl+K` / `Cmd+K`) provide instant fuzzy navigation across tickets, documents, projects, and administrative studios without context switching.
+### Keyboard-Driven Navigation and Command Palette
+Global keyboard shortcuts provide instant navigation without context switching:
+- `Ctrl+K` / `Cmd+K`: Open the global Command Palette and hybrid search across tickets, documents, projects, and administrative studios.
+- `Shift+W`: Open the in-place Workspace combobox switcher (expands a collapsed sidebar automatically and restores on `Escape`).
+- `Shift+P`: Open the in-place Project combobox switcher.
+- `[`: Toggle the sidebar navigation rail.
+- `?`: Open the Keyboard Shortcuts Cheat Sheet modal.
 
 ![Global Command Palette Navigation](images/23-command-palette.png)
 

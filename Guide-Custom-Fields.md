@@ -293,6 +293,14 @@ Custom fields can be scoped at three tiers:
 
 ## Custom Field Configuration Attributes and Controls
 
+### Field Modes
+
+Custom fields operate in either **Computed (Scripted)** mode (values derived automatically via Formula, Wasm, or nsjail) or **Editable (User-Entered)** mode (structured values edited directly by project members on the issue properties rail).
+
+### Editable Types
+
+Editable custom fields support typed validation including `text`, `number`, `date`, `boolean`, `single_select`, `multi_select`, and `url` schemas enforced on both the client rail and REST API.
+
 ### Display Name
 The human-readable title of the custom field shown on ticket property rails, board cards, and table columns.
 

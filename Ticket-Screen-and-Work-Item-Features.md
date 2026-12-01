@@ -127,7 +127,9 @@ flowchart TD
 ## Detailed Visual Inspection of Ticket Features
 
 ### 4-Tab Activity Feed and Audit History
-The activity feed separates human conversation from automated audit logs and AI agent gate reviews:
+The activity feed separates human conversation from automated audit logs and AI agent gate reviews (`All`, `Comments`, `History`, `🤖 Gates`):
+- **Gate Status Pills (`⏳🤖` / `✅🤖` / `🛑🤖`):** Pending gates display `⏳🤖` with a live countdown timer; approved gates display `✅🤖` with execution latency and a copyable verdict hash; vetoed gates display `🛑🤖`.
+- **Gate Transaction Transcripts & Tool-Call Viewer:** Each gate activity row and status pill popover links to the `GateTranscriptModal` (`View transcript (N tools) ->`), which renders the scrubbed agent transcript in plain-text `<pre><code>`, expandable tool-call cards (including read-only repository inspections and `repo_view_image` visual screenshot checks), the `transcript_sha256` digest, and one-click Copy JSON / Copy Markdown actions.
 
 ![Activity Stream and Audit History](images/28-activity-stream-audit.png)
 

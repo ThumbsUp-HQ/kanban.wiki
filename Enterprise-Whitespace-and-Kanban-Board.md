@@ -72,9 +72,10 @@ sequenceDiagram
     end
 ```
 
-- **Sub-16ms Drag-and-Drop:** Built on lightweight HTML5 drag primitives paired with optimistic local UI mutations. When an operator moves a card across state columns, the card instantly re-renders in the destination column within 12 milliseconds, while the background API sync completes asynchronously.
+- **Sub-16ms Drag-and-Drop & Touch Reorder:** Built on lightweight HTML5 drag primitives paired with optimistic local UI mutations. When an operator moves a card across state columns, the card instantly re-renders in the destination column within 12 milliseconds, while the background API sync completes asynchronously. On touch devices (tablets and mobile), each card exposes a `44x44px` touch card reorder pill button with a visually-hidden accessible label that opens the `TouchReorderPopover` for moving across states or top/bottom rank positions without relying on mouse drag events.
+- **Card Flip & Reverse-Flip Peek Transitions:** Opening a card triggers an immediate forward flip (`board-card--flipping-forward`) into the peek drawer; clicking the active card again, or pressing `Enter`/`Space`, triggers a reverse flip back to the board while preserving keyboard focus.
 - **Virtualized Card Rendering:** Virtual scrolling allows columns to display thousands of tickets smoothly without degrading browser frame rates.
-- **State Columns:** Default workflow stages (`Backlog`, `Todo`, `In Progress`, `Done`, `Canceled`) with configurable WIP (Work In Progress) thresholds and visual warning indicators.
+- **State Columns & Custom Workflow State Emojis:** Default workflow stages (`Backlog`, `Todo`, `In Progress`, `Done`, `Canceled`) and custom stages support custom workflow state emojis (for example, `💡 Crazy_Ideas`) via the Single Emoji Picker, along with configurable soft/hard WIP (Work In Progress) thresholds and visual warning indicators.
 - **2D Swimlane Grouping:** Operators can slice the board horizontally by Assignee, Priority, Module, or Sprint Cycle.
 
 ![Filter Bar and 2D Swimlanes](images/29-filter-and-2d-swimlanes.png)
@@ -169,18 +170,20 @@ Saved views allow engineers and leads to persist, share, and rapidly recall cust
 
 ---
 
-## Project Settings Studios and Governance
+## Project Settings Studio (10 Tabs) and Governance
 
-Project administrators configure project-level metadata, workflow states, and principal access through dedicated settings studios under `/projects/{project_key}/settings/`:
+Project administrators configure project-level metadata, workflow states, custom emojis, access policies, AI agents, and retention through the overhauled 10-tab **Project Settings Studio** (`/projects/{project_key}/settings/`):
 
-```mermaid
-flowchart TD
-    subgraph ProjectSettings["Project Settings Studios"]
-        General["General Settings (/settings)<br/>Identifier, Lead, Default Modules"]
-        Workflows["Workflow States (/settings/workflows)<br/>States, Sequence, Colors, WIP Limits"]
-        Members["Members & Access (/settings/members)<br/>Principals, Role Assignments, Explicit ACLs"]
-    end
-```
+1. **General (`general`):** Project name, custom project icon (emoji or uploaded image), description Markdown, module toggles, default modules, and auto-archive days.
+2. **Workflow States (`states`):** Lifecycle stages (`backlog`, `unstarted`, `started`, `completed`, `cancelled`), sort order, custom workflow state emojis (e.g. `💡 Crazy_Ideas`), and soft/hard WIP limits.
+3. **Priorities (`priorities`):** Custom priorities with semantic emojis, preset or custom hex colors, and ranking.
+4. **Labels (`labels`):** Color-coded labels and mutual-exclusion groups.
+5. **Members & Access (`members`):** Searchable principal picker (Users, Groups, Agents), role bindings, and `🛡️` Access Inspector.
+6. **Roles & RBAC (`roles`):** Custom role labels and capability policy builder.
+7. **Integrations & Automation (`integrations`):** Workflow transition rules, git repo bindings, custom fields, and Project MCP keys.
+8. **AI & Agents (`ai-agents`):** Project-scoped AI provider overrides, agent studio, and 1-click agent onboarding prompt.
+9. **Trash & Retention (`trash`):** Soft-deleted issues, cycles, modules, stickies, and docs with remaining retention days and 1-click restore.
+10. **Danger Zone (`danger`):** 2-stage project deletion with blast-radius computation and `SERVER_ADMIN`-only permanent purge.
 
 ### General Settings and Default Modules
 Configure project display name, identifier key prefix, lead owner, and default module attachments for incoming work items:

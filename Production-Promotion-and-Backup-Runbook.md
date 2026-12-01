@@ -63,8 +63,8 @@ flowchart LR
 ### 2. Server-Side Automated Snapshots (`KBBAK1` Format)
 - **Endpoint:** `POST /api/v1/admin/standalone/backups/run-now`
 - **Daemon Privilege Separation:** Managed by a dedicated, root-privileged local daemon communicating strictly over UNIX domain socket `/run/postgresql/.kb_ops.sock` (mode `0660`, group `65532`). The web application process running as non-root user `kanban_app` cannot directly invoke shell scripts or bypass database controls; it issues fixed-operation JSON-line IPC commands (`"pg_dump_raw"`, `"restore_backup"`, `"scheduled_backup"`).
-- **Storage Location:** Saved in `/var/lib/kanban/data/backups` with ISO-8601 timestamps (e.g. `kanban-backup-20261125T144207Z.kbbak`).
-- **Archive Structure:** Tar archive prefixed with 37-byte header `KBBAK1\x00\x01` using Argon2id (`KDF_MODE_ARGON2ID` with 64 MiB memory, time=3, parallelism=4) or `KDF_MODE_RAW`, encrypting 4 MiB AES-256-GCM chunks of a tar bundle containing `manifest.json`, `database.pgdump`, `attachments/`, and optional `secrets_carryover.json`.
+- **Storage Location:** Saved in `/var/lib/kanban/data/backups` (`STOR-04`, `backups_data`) with ISO-8601 timestamps (e.g. `kanban-backup-20261125T144207Z.kbbak`).
+- **Archive Structure:** Tar archive prefixed with 37-byte header `KBBAK1\x00\x01` using Argon2id (`KDF_MODE_ARGON2ID` with 64 MiB memory, time=3, parallelism=4) or `KDF_MODE_RAW`, encrypting 4 MiB AES-256-GCM chunks of a tar bundle containing `manifest.json`, `database.pgdump`, `attachments/`, and `secrets_carryover.json` (`MASTER_KEK` and `KB_AUTH_PEPPER` are carried over on DB restore and never regenerated, preserving existing encrypted auth cards and password hashes).
 
 ![Standalone Backups and Snapshot History](images/slice4-standalone-backups-snapshot-history.png)
 
@@ -152,7 +152,7 @@ sequenceDiagram
    mkdir -p /opt/kanban-prod && cd /opt/kanban-prod
    # Place docker-compose.yml, Caddyfile, and .env here
    ```
-4. Copy your standalone PostgreSQL data volume:
+4. Copy your standalone persistent data volumes (`kanban_data` / `STOR-01..08` under `KB_DATA_DIR=/var/lib/kanban/data/*`, including `attachments_data`, `git_mirrors_data`, `backups_data`, `imports_data`, and `secrets/keyring.json` with `MASTER_KEK` and `KB_AUTH_PEPPER` - zero `/tmp` production defaults):
    ```bash
    docker run --rm -v kanban_data:/from:ro -v kanban_prod_pgdata:/to alpine cp -a /from/. /to/
    ```

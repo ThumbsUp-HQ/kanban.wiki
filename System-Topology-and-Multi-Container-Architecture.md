@@ -127,7 +127,19 @@ Every container in the production stack enforces strict Linux security controls:
 - **Non-Root Execution:** Runs under dedicated unprivileged system users (`UID 65532`, `GID 65532`).
 - **Capability Dropping:** Drops all Linux capabilities on initialization (`--cap-drop=ALL`).
 - **No New Privileges:** Enforces `setpriv --no-new-privs` to prevent setuid privilege escalation.
-- **Read-Only Root Filesystem:** Container root filesystems are mounted read-only (`read_only: true`), with writable space restricted to tmpfs mounts for `/tmp` and `/run`.
+- **Read-Only Root Filesystem:** Container root filesystems are mounted read-only (`read_only: true`), with writable space restricted to tmpfs mounts for `/tmp` and `/run/kanban` (`STOR-07`).
+
+### Persistent Storage Volume Contracts (`STOR-01`..`STOR-08`)
+
+All stateful data uses `KB_DATA_DIR=/var/lib/kanban/data/*` (and `/var/lib/kanban-runner` for enrolled mTLS runners) with zero `/tmp` production defaults:
+- `STOR-01` (`/var/lib/kanban/data`, `kanban_data`): Standalone persistent root.
+- `STOR-02` (`/var/lib/kanban/data/attachments`, `attachments_data`): Content-addressed `sha256/aa/bb/<64hex>` blobs for attachments, icons, and avatars.
+- `STOR-03` (`/var/lib/kanban/data/git-mirrors`, `git_mirrors_data`): Bare git mirrors shared between `kanban-api` and `agent-runtime`.
+- `STOR-04` (`/var/lib/kanban/data/backups`, `backups_data`): Encrypted `.kbbak`/`.kbkp` snapshots.
+- `STOR-05` (`/var/lib/kanban/data/imports`, `imports_data`): Staged external import bundles.
+- `STOR-06` (`/var/lib/kanban/data/secrets/keyring.json`): Root symmetric keys (`MASTER_KEK`, `KB_AUTH_PEPPER`, `SESSION_HMAC_KEY`), carried over on DB restore without regeneration.
+- `STOR-07` (`/run/kanban`, `tmpfs`): Ephemeral runtime sockets, `standalone_status.json`, and `setup_token`.
+- `STOR-08` (`/var/lib/kanban-runner`, `runner_state_data`): Remote mTLS `agent-runner` enrollment state.
 
 ---
 
