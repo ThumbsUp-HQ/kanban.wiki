@@ -168,4 +168,71 @@ sequenceDiagram
    docker compose exec app kanban-ctl db check-migrations
    ```
 
+### Runbook 4: Dual-SAN / Multi-Domain HTTPS Hosting (Nginx Proxy Manager)
+
+Use this runbook when serving a single `👍kanban` instance simultaneously under multiple authorized HTTPS domains (for example, primary `https://k.hackedyour.info` plus secondary `https://kanban.adamoutler.com`) using a single multi-SAN Let's Encrypt certificate in Nginx Proxy Manager (NPM).
+
+#### 1. DNS Prerequisites
+
+Point every SAN domain (including any punycode IDN alias such as `xn--kanban-2e54e.hackedyour.info`) to the public IP of your Nginx Proxy Manager instance so Let's Encrypt HTTP-01 challenges succeed:
+
+```bash
+dig +short k.hackedyour.info
+dig +short kanban.adamoutler.com
+```
+
+#### 2. Configure the Multi-SAN Proxy Host in Nginx Proxy Manager
+
+1. Open **Hosts -> Proxy Hosts** and edit the existing proxy host (or create a new one).
+2. On the **Details** tab:
+   - Add every authorized hostname under **Domain Names** (press Enter after each hostname so it becomes a tag, e.g., `k.hackedyour.info`, `xn--kanban-2e54e.hackedyour.info`, `kanban.adamoutler.com`).
+   - Set **Scheme** to `http`, **Forward Hostname / IP** to the `👍kanban` container host (e.g., `192.168.1.101`), and **Forward Port** to `8921` (or `8080`).
+   - Enable **Block Common Exploits** and **Websockets Support**. Leave **Cache Assets** disabled.
+3. On the **SSL** tab:
+   - Select **Request a new SSL Certificate** (Let's Encrypt HTTP-01) so NPM issues one unified multi-SAN certificate listing every hostname in Subject Alternative Names (SAN).
+   - Enable **Force SSL** and **HTTP/2 Support**, accept the Let's Encrypt Terms of Service, and click **Save**.
+4. Confirm the Proxy Host status is **Online** and inspect the live certificate SAN list:
+   ```bash
+   echo | openssl s_client -servername kanban.adamoutler.com -connect kanban.adamoutler.com:443 2>/dev/null \
+     | openssl x509 -noout -text | grep -A1 "Subject Alternative Name"
+   ```
+
+#### 3. Authorize the Secondary Origin in `👍kanban`
+
+Because `👍kanban` enforces strict single-origin security invariants by default, you MUST explicitly register secondary domains via `KB_EXTRA_PUBLIC_ORIGINS` (comma-separated HTTPS origins) alongside `KB_PUBLIC_ORIGIN` and `KB_TRUSTED_PROXIES`:
+
+```yaml
+services:
+  thumbs-up-kanban:
+    image: adamoutler/thumbs-up-kanban:latest
+    environment:
+      KB_BLOCK_CLEARTEXT_HTTP: "false"
+      KB_PUBLIC_ORIGIN: "https://k.hackedyour.info"
+      KB_EXTRA_PUBLIC_ORIGINS: "https://kanban.adamoutler.com"
+      KB_WEBAUTHN_RP_ID: "k.hackedyour.info"
+      KB_TRUSTED_PROXIES: "192.168.1.0/24,172.16.0.0/12,127.0.0.1/32,::1/128"
+```
+
+Setting `KB_EXTRA_PUBLIC_ORIGINS` safely updates the following security boundaries without relaxing origin enforcement:
+- **CSP `connect-src`:** Emits explicit `wss://` entries for both primary and extra origins (`connect-src 'self' wss://k.hackedyour.info wss://kanban.adamoutler.com;`).
+- **WebSocket `Origin` Validation (`/ws`, `/api/v1/ws`):** Accepts exact `(scheme, host, port)` matches for every configured origin and rejects all others (`WS_CLOSE_ORIGIN_MISMATCH`).
+- **OIDC Login Callbacks & OAuth/MCP Metadata:** Resolves the request's rightmost `X-Forwarded-Proto` + `X-Forwarded-Host` (only from `KB_TRUSTED_PROXIES`) against the exact configured origin allowlist, failing closed to `KB_PUBLIC_ORIGIN` on any untrusted or spoofed host. MCP discovery metadata sets `Cache-Control: no-store` when multiple origins are active.
+- **CSRF Same-Origin Verification:** Accepts `Origin` and `Referer` headers matching any configured origin.
+
+#### 4. Important Multi-Domain Security Invariants
+
+- **Host-Locked `__Host-` Cookies:** `__Host-kb_session`, `__Host-kb_csrf`, and `__Host-kb_oidc` omit `Domain=` by design, so login sessions are isolated per domain (logging in on `k.hackedyour.info` does not share a cookie with `kanban.adamoutler.com`).
+- **WebAuthn Passkeys (`URI-04` Contract):** Keep `KB_WEBAUTHN_RP_ID` pinned to your primary domain (`k.hackedyour.info`). Changing `rp_id` invalidates existing passkeys, and W3C WebAuthn forbids sharing a single `rp_id` across unrelated registrable domains. Use the primary domain for passkey enrollment/login, or use OIDC / Local+TOTP on secondary domains.
+- **External OIDC Providers:** Register the callback URL for every authorized domain (`https://<domain>/api/v1/auth/oidc/<slug>/callback`) in your upstream Identity Provider (Google, Authentik, Keycloak, Entra ID). Note that classic GitHub OAuth Apps allow only one callback URL (use a GitHub App for multiple callback URLs).
+
+#### 5. Redeploy and Verify Both Domains
+
+Redeploy the container (e.g., via `jenkins.adamoutler.com` -> `Updates/thumbs-up-kanban/main`) and verify HTTP 200, TLS SANs, and the dual-origin CSP header on both domains:
+
+```bash
+curl -sI https://k.hackedyour.info/api/v1/health
+curl -sI https://kanban.adamoutler.com/api/v1/health
+curl -sI https://kanban.adamoutler.com/ | grep -i content-security-policy
+```
+
 ![Standalone Status Studio - Mobile Portrait](images/slice4-standalone-390x844-mobile-portrait.png)
