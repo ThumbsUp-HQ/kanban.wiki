@@ -1,162 +1,107 @@
-# 👍kanban: Executive Architecture and System Overview
+# Welcome to 👍kanban Documentation
 
-Welcome to the authoritative technical documentation and wiki for **👍kanban** (`thumbs-up-kanban`), an open-source, enterprise-grade project management, ticketing, and knowledge platform built from the ground up on two fundamental pillars:
-1. **Security-First (Priority 0):** Hardened zero-trust infrastructure, PostgreSQL Row-Level Security (`FORCE RLS`), five-tier network isolation, AAL2 administrative authorization, and hostile input sanitization.
-2. **Agent-First (Priority 1):** Purpose-built for autonomous AI agents and human teams alike, replacing the context-bloating CRUD-wrapper anti-pattern with an intent-driven, three-surface Model Context Protocol (MCP) server, deterministic workflow gates, and sub-second execution loops.
-
-Licensed under the strictly permissive **Apache-2.0** license, 👍kanban eliminates SaaS AI paywalls and per-seat subscription lock-in while competing globally against Jira, Vibe Kanban, and commercial issue trackers with drop-in enterprise migration support.
+Everything your team needs to plan sprints, write engineering docs, and coordinate AI coding agents in one self-hosted workspace, with zero feature or SSO paywalls under Apache-2.0.
 
 ---
 
-## System Topology
+## Choose Your Starting Path
 
-```mermaid
-flowchart TD
-    subgraph Clients["Client Surfaces"]
-        SPA["React 19 SPA (Desktop, Tablet, Mobile)"]
-        Agents["Autonomous Agents (Cursor, Claude, Codex, Agy)"]
-    end
-
-    subgraph Entrypoints["API & Protocol Gateways"]
-        FastAPI["FastAPI Application Server<br/>- Multi-Card Auth (AAL2)<br/>- Canonical Markdown Pipe<br/>- WebSocket Realtime Hub<br/>- REST API (275 paths, 366 operations, 384 schemas)"]
-        MCP["3-Surface MCP Server<br/>- /mcp/agent (9 tools)<br/>- /mcp/docs (3 tools)<br/>- /mcp/admin (12 tools)<br/>- InlineSafeDumper YAML"]
-    end
-
-    subgraph Core["Database Engine & Object Graph"]
-        UOG["Universal Object Graph (UOG)<br/>PostgreSQL 16 with FORCE ROW LEVEL SECURITY (100%)<br/>- Typed object_links, Spine records, Append-only Ledger<br/>- ltree Hierarchical Docs, pgvector Embeddings, Full-Text<br/>- Invalid Object Link Auditor & Purger"]
-    end
-
-    subgraph Runtimes["Execution Engines"]
-        AIEngine["AI Engine & Orchestration<br/>- OpenAI, Ollama, Gemini<br/>- agy -p, codex -p pipes<br/>- Async Gate Helpers"]
-        Sandbox["Sandbox Execution Runtime<br/>- Tier A: Wasmtime engine<br/>- Tier B: nsjail runner<br/>- Scoped Ephemeral Tokens"]
-    end
-
-    SPA -->|HTTP / WebSocket| FastAPI
-    Agents -->|HTTP / SSE / STDIO| MCP
-    Agents -->|HTTP REST| FastAPI
-    FastAPI --> Core
-    MCP --> Core
-    Core --> AIEngine
-    Core --> Sandbox
-```
-
----
-
-## Visual Tour: Platform Highlights
-
-### Enterprise Workspace, Custom Icons, and In-Place Switchers
-The workspace home defaults to the `General (👍)` workspace and delivers clear project visibility, team velocity metrics, and seamless multi-project navigation across desktop, tablet, and mobile displays. Both workspaces and projects support custom icons (emoji or uploaded image), and the Topbar and Sidebar provide in-place combobox switchers for switching workspaces and projects without losing context.
-
-![Workspace Home and Project Overview](images/05-workspace-home.png)
-
-### Breathable Whitespace Board and High-Contrast Theming
-The core Kanban board features sub-16ms smooth drag-and-drop, card flip/reverse-flip peek transitions, `44x44px` touch card reorder pill buttons, semantic emoji hints, configurable WIP limits, custom workflow state emojis (such as `💡 Crazy_Ideas`), and an enterprise dark theme for reduced eye strain during extended operational sessions.
-
-![Enterprise Whitespace Board View](images/06-board-view.png)
-
-![Dark Theme Enterprise Kanban Board](images/22-dark-theme-board.png)
-
-### Keyboard-Driven Navigation and Command Palette
-Global keyboard shortcuts provide instant navigation without context switching:
-- `Ctrl+K` / `Cmd+K`: Open the global Command Palette and hybrid search across tickets, documents, projects, and administrative studios.
-- `Shift+W`: Open the in-place Workspace combobox switcher (expands a collapsed sidebar automatically and restores on `Escape`).
-- `Shift+P`: Open the in-place Project combobox switcher.
-- `[`: Toggle the sidebar navigation rail.
-- `?`: Open the Keyboard Shortcuts Cheat Sheet modal.
-
-![Global Command Palette Navigation](images/23-command-palette.png)
-
-### Multi-View Projections: Table Inline Editing and Timeline Dependencies
-Engineers can switch instantly between Kanban Board, 3-pane List, Table with capability-gated inline cell editing, Calendar, and Timeline with SVG Bezier BLOCKS dependency arrows.
-
-![Table View Inline Editing](images/37-table-inline-editing.png)
-
-### Fullscreen Issue Studio and Access Visibility Inspector
-Expanding any ticket unlocks the Fullscreen Issue Studio, featuring a Rich Markdown authoring toolbar, Sparkle 320ms Fill-in-the-Middle (FIM) ghost-text completion, the `🛡️` Effective Access Inspector, and a 4-tab activity stream.
-
-![Fullscreen Issue View with Rich Markdown Toolbar and Access Inspector](images/39-fullscreen-issue-view.png)
-
-### Advanced Governance and Administrative Studios
-Platform administrators manage enterprise governance through dedicated studios:
-- **AI Providers & Token Caps Studio (`/admin/ai`):** Write-only key custody, monthly token budgets, and air-gap policies (`images/43-admin-ai-studio-providers.png`).
-- **Invalid Object Link Auditor (`/admin/link-auditor`):** Continuous graph integrity verification, inspect drawer, and two-stage audited purge (`images/46-admin-link-auditor.png`).
-- **Workflow Transition Studio & Dry-Run Drawer (`/projects/:key/settings/workflows`):** Zero-persistence dry-run simulation with step timings and copyable CLI commands (`images/50-workflow-studio-dry-run-drawer.png`).
-- **Migration Import Studio (`/admin/imports`):** Single-click bundle ingestion, dry-run diff preview, and transactional live migration (`images/49-admin-plane-import-studio.png`).
-
-![Admin Invalid Object Link Auditor Studio](images/46-admin-link-auditor.png)
-
----
-
-## Architectural Distinctions: 👍kanban vs Traditional Tools
-
-| Dimension | Legacy Trackers & Paywalled SaaS (Jira / Vibe Kanban) | 👍kanban Platform |
+| If you want to... | Start here | Time |
 | :--- | :--- | :--- |
-| **License & Cost** | Commercial SaaS / AGPL with paid AI paywalls | Pure Apache-2.0, zero paywalled features |
-| **Agent Interface** | 70-120 raw CRUD tool wrappers (15k-25k tokens) | 24 intent-driven MCP tools across 3 surfaces (<= 1.8k tokens for agent) |
-| **Database Security** | Application-layer authorization checks | Hardware-enforced PostgreSQL `FORCE ROW LEVEL SECURITY` on all tenant tables |
-| **Network Isolation** | Monolithic container or open Docker bridge | Hardened 5-network isolation matrix (`edge`, `app`, `data`, `sandbox`, `egress`) |
-| **Scripted Workflows & Helpers** | Basic webhooks with no blocking execution | Atomic synchronous Wasm validators/mutators and async AI agent gates |
-| **Input Sanitization** | Basic HTML strip | Hostile Unicode lone-surrogate rejection, hidden-DOM pruner, SVG sandbox |
-| **Deployment Mode** | Complex multi-service Kubernetes only | Single-container standalone (`docker run`) or full multi-container production |
-
-For an exhaustive feature-by-feature evaluation across 50 criteria, see the [Feature Comparison Matrix](Feature-Comparison).
+| **Start in 2 Minutes** | [Getting Started with 👍kanban](Getting-Started) - Spin up Docker, claim your admin account, and create your first board | 2 min |
+| **Import from Jira, Linear, GitHub, or Plane** | [Importing from Jira, Linear, GitHub Issues, and Plane](Importing-from-Jira-Linear-GitHub-and-Plane) - Dry-run preview, Markdown conversion, and permanent old-key redirects | 5 min |
+| **Connect Claude Code, Cursor, Codex, or Gemini** | [Connecting Coding Agents via MCP](Connecting-Coding-Agents-via-MCP) - 60-second MCP setup with compact YAML and project-scoped keys | 2 min |
+| **Self-Host for Your Team** | [Self-Hosting with Docker, HTTPS Reverse Proxy, and Encrypted Backups](Self-Hosting-Docker-and-Backups) - Caddy/Nginx HTTPS, AES-256 backups, and Compose scaling | 10 min |
 
 ---
 
-## Non-Bypassable Engineering and Security Invariants
+## Visual Tour
 
-1. **Plain ASCII Hyphen Invariant:** All public documentation, wiki articles, and commit messages strictly mandate plain ASCII hyphens (`-`). Unicode em-dashes (U+2014) and en-dashes (U+2013) are strictly forbidden across the codebase and wiki.
-2. **Zero-Context Fail-Closed Database:** In the absence of an explicit session context (`SET LOCAL app.current_principal_id`), all queries against tenant tables return zero rows. The application role `kanban_app` is stripped of `SUPERUSER` and `BYPASSRLS`.
-3. **Hostile Unicode Rejection:** Text ingestion rejects UTF-16 lone surrogates (`0xD800` through `0xDFFF`) prior to UTF-8 encoding, preventing memory corruptions and parser desynchronization.
-4. **Paste-Jacking Defense:** Clipboard inputs are aggressively stripped of hidden-DOM payloads, zero-width spaces, and invisible injection sequences.
-5. **AAL2 Admin Route Enforcement:** Every endpoint under `/api/v1/admin/*` and every administrative tool on `/mcp/admin` requires Authenticator Assurance Level 2 (AAL2) credentials.
-6. **95% Automated Test Coverage:** All core modules maintain at least 95% unit test coverage running on clean-DB fixtures with sub-millisecond `SAVEPOINT` isolation.
+### Boards, 5 Project Views, and Swimlanes
+
+Switch between **Board**, **Issues** (List), **Table**, **Calendar**, and **Timeline** on the exact same backlog. Slice boards into 2D swimlanes, edit statuses inline in Table view, and trace `BLOCKS` dependency arrows across dates in Timeline view.
+
+| Kanban Board | Inline Table Editing | Dependency Timeline |
+| :---: | :---: | :---: |
+| ![Kanban Board view showing Backlog, Todo, In Progress, and In Review columns](images/06-board-view.png) | ![Table view with inline State dropdown and Cycle assignment](images/37-table-inline-editing.png) | ![Timeline view with dashed BLOCKS dependency arrows across weeks](images/38-timeline-blocks-arrows.png) |
+
+### Stickies, Nested Docs, and AI Agents
+
+Jot fast notes on color-coded **Stickies** (`Coral`, `Lavender`, `Mint`, `Sky`, `Amber`) and promote mature notes into nested **Docs** with live Mermaid diagrams. Give coding agents scoped MCP keys and enforce read-only AI QA checks before tickets land in `Done`.
+
+| Project Stickies | Nested Docs & Diagrams | Scoped MCP Keys | Automated QA Done Gate |
+| :---: | :---: | :---: | :---: |
+| ![Workspace Stickies grid showing Coral, Lavender, Mint, Sky, and Amber cards](images/33-stickies-palette-grid.png) | ![Project Docs 3-pane editor with nested pages, Mermaid diagram, and Outline rail](images/11-docs-hierarchy-view.png) | ![MCP Access Key & Config Snippet modal for Claude Code, Cursor, Gemini CLI, Antigravity, and Codex](images/58-mcp-client-snippets-mint.png) | ![Ticket approved to Done by automated Reality-Checker QA gate](images/66-qa-gate-positive-approved-done.png) |
 
 ---
 
-## Complete Table of Contents
+## Everyday Shortcuts
 
-### Track 1: Step-by-Step Guides
-1. [[Guide] Production Promotion and Backup Runbook](Production-Promotion-and-Backup-Runbook) - Single-command standalone promotion, encrypted KBBAK1 backup format, and disaster recovery.
-2. [[Guide] Legacy Tracker Migration and Cutover Runbook](Migration-and-Cutover-Runbook) - 7-phase zero-downtime cutover plan, dry-run reconciliation, and rollback procedures.
-3. [[Guide] How to Use Custom Fields](Guide-Custom-Fields) - Step-by-step custom fields guide, formulas, wasm/nsjail tiers, and approval workflows.
-4. [[Guide] Scripted Workflows and Transition Helpers](Scripted-Workflows-and-Transition-Helpers) - Synchronous transition validators/mutators and asynchronous AI agent gates.
-5. [[Guide] Multi-Card Authentication Studio and Identity Architecture](Multi-Card-Authentication-Studio) - Pluggable auth cards (OAuth2, LDAP, WebAuthn Passkeys, TOTP, Local Admin) with break-glass protection.
-6. [[Guide] Multi-Provider AI Engine, Execution Harnesses, and Runners](Multi-Provider-AI-Engine-and-Runners) - OpenAI, Ollama, Gemini integrations, local CLI pipe harnesses (`agy -p`, `codex -p`), and mTLS runners.
-7. [[Guide] Three-Surface Model Context Protocol (MCP) Server Architecture](Three-Surface-MCP-Server-Architecture) - Dedicated streamable endpoints (`/mcp/agent`, `/mcp/docs`, `/mcp/admin`) with InlineSafeDumper YAML.
+Fly through triage and navigation without touching the mouse:
 
-### Track 2: Feature & Field Reference
-1. [[Informational] Studio Configuration Reference](Studio-Configuration-Reference) - Exhaustive field configuration tables and security impact across all 11 👍kanban Studios.
-2. [[Informational] Enterprise Whitespace, Semantic Emojis, and Kanban Board](Enterprise-Whitespace-and-Kanban-Board) - 5 native view layouts, 2D swimlanes, sub-16ms drag-and-drop, and the `<EmojiHint>` semantic hover system.
-3. [[Informational] Ticket Screen, Peek Drawer, and Work Item Architecture](Ticket-Screen-and-Work-Item-Features) - 960px peek drawer, 17 enterprise work-item features, properties rail, and 4-tab activity stream.
-4. [[Informational] Hierarchical Docs, Project Stickies, and Smart Promotion](Hierarchical-Docs-and-Stickies-with-Smart-Promotion) - ltree page trees, color-coded sticky masonry, and lossless AI-assisted promotion to Docs.
-5. [[Informational] Blinking Cursor Sparkle Completion Engine](Blinking-Cursor-Sparkle-Completion-Engine) - Sub-300ms inline Fill-In-the-Middle (FIM) ghost text with surgical right-click disambiguation.
-6. [[Informational] Model Context Protocol (MCP) Tools Reference Manual](MCP-Tools-Reference) - Exhaustive specification of all 24 MCP tools, parameter schemas, LOD tiers, and destructive token workflows.
-7. [[Informational] REST API Architecture and OpenAPI Integration Guide](REST-API-Architecture-and-OpenAPI-Guide) - Technical guide to the 275-path FastAPI backend, interactive OpenAPI documentation, and TypeScript SDK.
+- `Ctrl+K` / `Cmd+K`: Open the global **Command Palette** to jump to any ticket, view, doc, or setting.
+- `C`: Open the quick-create ticket modal from anywhere in a project.
+- `Shift+W` / `Shift+P`: Switch workspaces or projects in place without losing your view.
+- `[`: Collapse or expand the left navigation sidebar.
+- `?`: Open the full keyboard shortcuts cheat sheet.
 
-### Track 3: Security & Adoption Overview
-1. [[Informational] Role and Permission Matrix](Role-and-Permission-Matrix) - Visual ● / ◐ / ○ role and capability matrix across all 7 principal tiers.
-2. [[Informational] Zero-Trust Security Architecture and Explicit Access Visibility](Zero-Trust-Security-and-Access-Visibility) - PostgreSQL FORCE RLS, dynamic sharing pill, access manifests, and STRIDE threat mitigation.
-3. [[Informational] Feature Comparison Matrix (50 Features)](Feature-Comparison) - Comprehensive capability comparison across 50 features evaluating 👍kanban against Jira, Plane, GitHub, Vibe Kanban, OpenAI Symphony, Businessmap, and Codebeamer.
+![Global Command Palette showing quick navigation actions and issue search](images/23-command-palette.png)
 
-### Track 4: Engineering & Security Architecture
+---
 
-#### Functional Architecture
-1. [[Architectural] System Topology and Multi-Container Architecture](System-Topology-and-Multi-Container-Architecture) - Standalone embedded PostgreSQL Unix socket and 5-network production container stack.
-2. [[Architectural] Universal Object Graph and Invalid Link Auditor](Universal-Object-Graph-and-Link-Auditor) - Unified object spine, 13 typed object relationships, and automated invalid link detection/purging.
-3. [[Architectural] Real-Time Web and WebSocket Architecture](Real-Time-Web-and-WebSocket-Architecture) - Distributed WebSocket hub, connection throttling, channel subscriptions, and board state synchronization.
-4. [[Architectural] Canonical Markdown and Safe Media Pipeline](Canonical-Markdown-and-Safe-Media-Pipeline) - Hostile input sanitization, safe Mermaid rendering, SVG sandboxing, and media proxying.
-5. [[Architectural] Clean-DB Testing and Governance Gates](Clean-DB-Testing-and-Governance-Gates) - Fast parallel test execution, tmpfs template database, pluggable AI fixtures, and CI/CD validation.
+## Why Teams Switch to 👍kanban
 
-#### Security Architecture
-1. [[Architectural] Admin Custom Scripted Fields and Sandboxed Execution](Admin-Custom-Scripted-Fields-and-Sandbox) - Wasmtime (Tier A) and nsjail (Tier B) sandboxed execution with cryptographic tier escalation.
-2. [[Architectural] Custom Scripts and JSON Security Architecture](Custom-Scripts-and-JSON-Security-Architecture) - Hostile input sanitization, AST inspection, and ephemeral token boundaries.
+| What Matters | Typical SaaS Trackers | 👍kanban (Apache-2.0) |
+| :--- | :--- | :--- |
+| **SSO, LDAP & Passkeys** | Locked behind Enterprise per-seat add-ons | Google/OIDC, Active Directory/LDAPS, Passkeys, and TOTP included free |
+| **AI Coding Agent Context** | 50 to 120+ raw JSON endpoints burning context tokens | 10 focused coding tools returning compact YAML (`>=78%` smaller) |
+| **Automated QA Gates** | Webhooks or paid marketplace plugins without repo verification | Built-in instant column rules + background read-only Git QA gates |
+| **Boards, Docs & Stickies** | Split across separate paid products (Jira + Confluence) | Unified workspace where Stickies promote to Docs in one click |
+| **Data Isolation** | Application-layer checks where bugs can leak rows | Database-enforced PostgreSQL Row-Level Security + `🛡️` Access Inspector |
+| **Self-Hosting** | Cloud-only or complex multi-service stacks | Single `docker run` / Compose file up to 5-network production stack |
 
-#### Engineering Appendix
-<details>
-<summary>Engineering Appendix</summary>
+Looking for the full 50-feature side-by-side breakdown (plus honest non-goals)? Read [Comparing 👍kanban against the others](Feature-Comparison).
 
-- [[Architectural] 👍kanban: Architecture Specification Delta & Gap Analysis](Architecture-Delta-and-Missing-Features) - Forensic analysis of specification requirements versus codebase implementation and tracking backlog.
-- [[Architectural] 👍kanban User Task & Architecture QA Verification Matrix](User-Tasks-and-QA-Matrix) - Verification audit mapping tasks UT-01 through UT-16 to live browser checks and screenshot deliverables.
+---
 
-</details>
+## Browse All Guides
+
+### 1. Start & Switch
+1. [Getting Started with 👍kanban](Getting-Started) - Boot with Docker, claim admin access, create your first board, and connect a coding agent.
+2. [Importing from Jira, Linear, GitHub Issues, and Plane](Importing-from-Jira-Linear-GitHub-and-Plane) - Dry-run migrations, clean Markdown conversion, and permanent old-key redirects.
+3. [Comparing 👍kanban against the others](Feature-Comparison) - 50-feature capability matrix and honest non-goals.
+
+### 2. Boards, Sprints, Docs & Analytics
+1. [Kanban Boards, 5 Project Views, and Swimlanes](Boards-Views-and-Swimlanes) - Drag-and-drop columns, WIP limits, filters, 2D swimlanes, and saved views.
+2. [Tickets, Sub-Tasks, Collaborators, and Activity History](Tickets-Subtasks-and-Activity) - Slide-over drawer, fullscreen studio, assignees, blockers, and safe delete.
+3. [Sprints (Cycles), Milestones (Modules), and Roadmaps](Cycles-Sprints-and-Modules) - Automatic sprint rollover and milestone progress tracking.
+4. [Sticky Notes, Project Docs, and One-Click AI Spec Promotion](Sticky-Notes-and-Project-Docs) - Color-coded stickies, nested doc trees, highlight-to-ticket, and diffs.
+5. [Rich Markdown Editor, Live Diagrams, and Inline AI Autocomplete](Markdown-Editor-Diagrams-and-AI-Autocomplete) - Mermaid previews and privacy-safe inline ghost text.
+6. [Custom Fields, Formulas, and Computed Badges](Custom-Fields-and-Calculated-Metrics) - Dropdowns, calculated formulas, display pills, and dry-run testing.
+7. [Delivery Analytics, Bottlenecks, and Release Forecasting](Delivery-Analytics-and-Forecasting) - Cumulative Flow, Cycle/Lead percentiles, Aging WIP, and ship-date forecasts.
+8. [Keyboard Shortcuts and Command Palette](Keyboard-Shortcuts-and-Command-Palette) - Fast keyboard triage and workspace switching.
+
+### 3. AI, Coding Agents & Automated Workflows
+1. [Connecting Coding Agents via MCP](Connecting-Coding-Agents-via-MCP) - Setup for Claude Code, Cursor, Codex, Antigravity, Gemini, and CI/CD OIDC.
+2. [Using AI Agents and Runners](Using-AI-Agents-and-Runners) - Bring-your-own OpenAI/Gemini or offline Ollama, spending caps, claims, and kill switches.
+3. [Automating Workflows and QA Gates](Automating-Workflows-and-QA-Gates) - Instant column rules and read-only AI "Done" gates.
+4. [MCP Tools and Commands](MCP-Tools-and-Commands) - Cheat sheet for all 25 coding, docs, and admin tools.
+
+### 4. Self-Hosting, SSO & Admin
+1. [Self-Hosting with Docker, HTTPS Reverse Proxy, and Encrypted Backups](Self-Hosting-Docker-and-Backups) - Single-container launch, Caddy/Nginx HTTPS, encrypted `.kbbak` backups, and Compose export.
+2. [Single Sign-On (SSO), Active Directory / LDAP, Passkeys, and 2FA](SSO-LDAP-Passkeys-and-2FA) - OIDC, LDAPS group sync, hardware Passkeys, TOTP, and lockout protection.
+3. [Roles, Team Permissions, and Guest Access](Roles-Permissions-and-Guest-Access) - Built-in tiers, guest isolation, custom role builder, and `🛡️` Access Inspector.
+4. [Workspace, Project, and Admin Settings Guide](Workspace-Project-and-Admin-Settings) - Visual map of workspace, project, personal, and server settings.
+5. [System Health Checks, Troubleshooting, and Database Integrity](System-Health-and-Troubleshooting) - Live DB/WebSocket diagnostics and broken-link scanner.
+
+### 5. Under the Hood: Security, API & Internals
+1. [REST API, Webhooks, and OpenAPI Guide](REST-API-and-OpenAPI-Guide) - OpenAPI 3.1 endpoints, `/api/docs`, ETags, and RFC 7807 errors.
+2. [How Permissions and Database Row-Level Security Work](Database-Row-Level-Security-and-Access-Model) - PostgreSQL `FORCE RLS`, timing-normalized `404`s, and explicit `DENY` rules.
+3. [Network Isolation and STRIDE Threat Model](Security-Architecture-and-Threat-Model) - Five isolated container networks, CSP, key hierarchy, and threat mitigations.
+4. [Passwordless CI/CD OIDC and Service Authentication](Workload-OIDC-and-Service-Authentication) - Short-lived OIDC workload tokens with replay protection.
+5. [How Agent Leases, Workpads, and Secret Scanning Work](How-Agent-Leases-and-Secret-Scanning-Work) - Ticket leases, private workpads, rework circuit breakers, and entropy secret blocking.
+6. [Multi-Container Architecture and 5-Network Isolation](Multi-Container-and-5-Network-Architecture) - Scaling from standalone single-container to compartmentalized Compose.
+7. [How Connected Tickets, Docs, and Link Auditing Work](Object-Graph-and-Link-Auditing-Architecture) - Unified object graph and automated 7-class link auditing.
+8. [Real-Time Board Sync and WebSocket Resilience](Real-Time-Updates-and-WebSockets) - `/ws` and `/sse` fallback with reconnect replay.
+9. [Markdown Sanitization, Paste Protection, and Image Proxy](Markdown-Sanitization-and-Media-Security) - Paste-jacking pruning, sandboxed SVG/Mermaid, and SSRF-safe media proxy.
+10. [Sandboxed Custom Scripts and JSON Payload Limits](Sandboxed-Custom-Scripts-and-JSON-Limits) - Wasmtime/`nsjail` execution limits and iterative JSON depth/size guards.
